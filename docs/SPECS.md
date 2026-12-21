@@ -1,20 +1,22 @@
-# 金融智能知识库 · V0.1 功能与接口规格
+# 金融智能知识库 · V0.2 功能与接口规格
 
-**使用顺序**　[Demo PRD](PRD_Demo.md) 决定交付范围，[DESIGN](DESIGN.md) 说明实现方案，[OpenAPI 3.1](openapi.yaml) 定义请求、字段类型、必填项、枚举和响应。本文件定义跨字段条件、执行顺序、失败语义和可复核示例。若文档出现分歧，先按 PRD 核对功能边界，再同步更新规格与契约。
+**使用顺序**　[Demo PRD](PRD_Demo.md) 定义范围，[权限设计](PERMISSIONS.md) 定义角色与数据边界，[架构](../ARCHITECTURE.md) 说明代码组织。本文约定接口、跨字段条件和失败语义。实现接口后从 FastAPI 导出 OpenAPI，与本规格逐项核对。
 
-**适用环境**　仅本机单用户、公开资料、三个页面。示例中使用虚构机构与测试数字。所有用例为待实现的验收规格，未声明服务已经运行。
+**适用环境**　仅本机、多账号、公开资料。示例使用虚构机构与测试数字。下列均为待实现规格。
 
 ## SP-01　公共契约与读写规则
 
 - URL 以 `/api/v1` 开头，下表省略该前缀。JSON 使用 UTF-8 和 snake_case。成功时返回资源本身，204 为空，原件与图片直接返回文件，问答使用事件流。所有响应带 `X-Trace-ID`，有正文追踪标识时与之相同。完整版统一响应封装不在本期。
-- ID 视为不透明字符串。按 OpenAPI 限长，必需文本去除首尾空白后不得为空，拒绝未声明字段。时间为 UTC ISO 8601，页码、切片序号、候选排名、引用号、事件序号从 1 开始。未知值用 null，不能以 0 代替。
+- ID 视为不透明字符串。请求模型声明字段长度，必需文本去除首尾空白后不得为空，拒绝未声明字段。时间为 UTC ISO 8601，页码、切片序号、候选排名、引用号、事件序号从 1 开始。未知值用 null，不能以 0 代替。
 - 分页参数 `offset=0&limit=30`，limit 为 1～100。响应 `items` 与过滤后的 `total` 同时返回，越界为空列表。不分页的知识库列表直接返回数组。同一排序值以 ID 确定次序。
-- 问答和实验均显式传非空、无重复的 `kb_ids`。缺库返回 404，正在删除返回 409，不自动回退到全部库。库内无可用文档时允许新建会话，页面提示导入。启用联网仍可查询公开网页，必须明确来源。
-- 单次请求开始时固定参数。后续保存配置或切库不会改变该次请求的范围；主动切库时前端中止旧请求、清空候选与引用，忽略迟到响应。
+- 问答和实验均显式传非空、无重复的 `kb_ids`。问答需全部可读，实验需全部可管理。缺库或不可见返回 404，正在删除返回 409，不自动回退到全部库。无可用文档时允许新建会话，页面按权限提示导入或联系管理员。启用联网仍可查询公开网页，必须明确来源。
+- 请求开始时固定选库和参数，授权变化可以中止请求，不能扩张范围。切库、退出或切换账号时前端中止旧请求、清空候选与引用，忽略迟到响应。
 
 | HTTP | 错误码示例 | 调用方处理 |
 |---|---|---|
-| 404 | NOT_FOUND | 资源不存在或资产与所属文档不匹配，刷新列表 |
+| 401 | UNAUTHENTICATED | 缺少有效身份或登录已失效，清空当前用户数据 |
+| 403 | FORBIDDEN | 缺少操作权限，不返回隐藏资源信息 |
+| 404 | NOT_FOUND | 资源不存在、不可见、非本人会话或资产归属不符，统一提示不可用 |
 | 409 | INVALID_STATE、RESOURCE_DELETING、INDEX_MISMATCH | 停止当前操作并显示实际冲突 |
 | 413 / 415 | FILE_TOO_LARGE / UNSUPPORTED_FILE | 说明大小或类型限制，不创建任务 |
 | 422 | INVALID_INPUT、INVALID_SCOPE、PAGE_LIMIT | 标明无效字段或页数，不重发 |
@@ -28,20 +30,22 @@
 {"trace_id":"tr_01","code":"RUN_BUSY","message":"已有问答或检索实验正在执行。"}
 ```
 
-## SP-02　知识库、文件和任务（DM-01～03）
+## SP-02　知识库、文件和任务（DM-01～03、DM-13）
+
+以下接口遵循 SP-12。列表先按权限过滤再分页，普通用户只读可见的已发布文档、原文和图表。增强文本、任务与库内写操作要求管理权限。知识库管理员和系统管理员可以建库，创建时同步给创建者管理权。
 
 | 方法与路径 | 成功 | 约束 |
 |---|---|---|
-| GET `/health` | 200 Health | ready、degraded 或核心依赖不可用时 503 unavailable。未做真实调用的组件为 unchecked |
-| GET `/knowledge-bases` | 200 KnowledgeBase[] | 按创建时间倒序，清理中的库仅供管理 |
+| GET `/health` | 200 Health | 公共入口只给出总体状态，核心依赖不可用时 503 unavailable。系统管理员可见组件详情，未做真实调用的组件为 unchecked |
+| GET `/knowledge-bases` | 200 KnowledgeBase[] | 按创建时间倒序，只返回本人可见库和有效操作能力，清理中的库仅供管理 |
 | POST `/knowledge-bases` | 201 KnowledgeBase | 要求 name；description 默认空，graph_enabled 默认 false |
 | PUT `/knowledge-bases/{kb_id}` | 200 KnowledgeBase | 替换可写字段，省略可选项恢复默认。关闭图谱立即停止图谱查询，开启不会自动重加工旧文档 |
 | DELETE `/knowledge-bases/{kb_id}` | 204 | UI 确认后调用，先阻断读取，再清理库内数据 |
 | GET `/knowledge-bases/{kb_id}/documents` | 200 分页 Document | 创建时间倒序，含失败状态和独立增强告警 |
 | POST `/knowledge-bases/{kb_id}/documents` | 202 或 200 UploadResult | multipart/form-data，单文件，见下文 |
 | GET `/documents/{document_id}` | 200 Document | 含当前任务、解析器、图谱就绪和切片数 |
-| DELETE `/documents/{document_id}` | 204 | 完成全部派生数据清理后返回；已彻底删除的重复请求也返回 204 |
-| GET `/documents/{document_id}/chunks` | 200 分页 Chunk | 按 ordinal 升序，未发布返回 409 |
+| DELETE `/documents/{document_id}` | 204 | 确认管理权限后清理派生数据。对同一操作者已成功删除的重复请求保持 204，可按审计记录核实；其他不存在或不可见资源统一 404 |
+| GET `/documents/{document_id}/chunks` | 200 分页 Chunk | 按 ordinal 升序，未发布返回 409。管理者可看增强文本，普通用户预览只返回可引用原文与定位 |
 | GET `/documents/{document_id}/file` | 200 文件 | 正确 MIME，PDF 内联预览；Markdown 和 TXT 按纯文本读取 |
 | GET `/documents/{document_id}/assets/{asset_id}` | 200 图片 | 校验归属后返回安全图片类型，禁止用户提供文件路径 |
 | GET `/tasks/{task_id}` | 200 Task | 生成终态前建议每秒查询一次，离开页面停止轮询 |
@@ -49,9 +53,9 @@
 
 **上传行为**
 
-1. file 是唯一文件字段。parser 默认为 auto。mineru 和 pymupdf 仅适用于 PDF。可附带 company、year、document_type。上传前后均按实际字节检查上限，默认 52,428,800 字节；PDF 默认不超过 500 页。
-2. graph_scope 默认 off。库已启用图谱时可指定 document 全文或 sections。sections 模式必传按换行分隔的完整章节路径，其他模式不得携带章节列表。关闭图谱的库显式选择抽取返回 422。章节未匹配时给出警告，禁止改为全文抽取。
-3. 同库活动记录已存在时返回 200、duplicate=true，沿用原文档和任务，不改变其配置。新文件返回 202、duplicate=false。并发同内容上传最多一个新任务。失败或取消后可再次上传。不同库独立。
+1. file 是唯一文件字段。parser 默认为 auto。mineru、mineru_api 和 pymupdf 仅适用于 PDF。可附带 company、year、document_type。上传前后均按实际字节检查上限，默认 52,428,800 字节；PDF 默认不超过 500 页。
+2. graph_scope 默认 off。库启用图谱后可指定 document、sections 或 pages。sections 必传按换行分隔的完整章节路径，pages 仅限 PDF 且必传 graph_pages。只有对应模式可携带范围字段。关闭图谱的库显式选择抽取返回 422。章节未匹配时给出警告，禁止改为全文抽取。
+3. 同库可见活动记录已存在时返回 200、duplicate=true，沿用原文档和任务，不改变其配置。与不可见记录冲突时只返回通用 409 INVALID_STATE，不提供原记录信息。新文件返回 202、duplicate=false。并发同内容上传最多一个新任务。失败或取消后可再次上传。不同库独立。
 4. 队列满、类型无效、超限时释放临时资源。已接收后才发现的解析错误由任务终态报告，不能回改原上传响应。多选文件逐个提交，一个失败继续下一个。
 
 **状态转换**
@@ -103,7 +107,7 @@ stage 依次可为 queued、parse、figures、chunk、embed、index、graph、ve
 | Web | 默认关闭 | 默认关闭 | 实验时 web=true 和 channels 含 web 必须同时成立 |
 | Rerank | 开 | 开 | rerank 默认 true，可关闭 |
 
-**优先顺序**　有效范围与联网授权优先，其次是本次实验开关，最后是模式默认值。矛盾输入直接 422，不能悄悄多开通道。CHAT 直接回答普通闲聊，实验台可为调试强制走检索。FAQ 属 KNOWLEDGE。指代依据来自同选库最近 3 个完整轮次，无法消歧时请求澄清。
+**优先顺序**　先按 SP-12 验证身份和资源范围，再应用联网开关、实验开关和模式默认值。矛盾输入直接 422，不能悄悄多开通道。CHAT 直接回答普通闲聊，实验台可为调试强制走检索。FAQ 属 KNOWLEDGE。指代依据来自同用户、同选库最近 3 个完整且仍获授权的轮次，无法消歧时请求澄清。
 
 **HyDE 成功条件**　原问题保留；生成文档有内容，能看到 `dense.hyde` 的召回和耗时，结果 key 均映射真实资料。默认最多 300 个生成 Token，温度 0.3。未启用、生成失败和已生成但无命中须能区分。只有实验结果可展示假设文本，正常聊天不得把它放进证据、引用或历史答案。
 
@@ -161,7 +165,7 @@ POST `/retrieval/experiments` 返回 200 ExperimentResult，调用到证据构�
 | DELETE `/conversations/{conversation_id}` | 204 | 清理会话及轮次，不删除文档。存在活动生成时 409，先停止 |
 | POST `/conversations/{conversation_id}/stream` | 200 text/event-stream | 同时只处理一个前台请求。当前显式 kb_ids 替换本轮范围，web 默认 false，mode 默认 smart |
 
-**记忆规则**　按最近连续、已完成、引用有效且库集合相同的问答取最多 3 轮。库集合变化时从零开始。只有本轮重新获取的证据可用于金融回答。若历史中的某来源失效，将 available 置 false，禁用跳转并从后续上下文排除该轮。重启前遗留 STREAMING 转 STOPPED。
+**记忆规则**　所有会话与轮次操作只对本人开放。按最近连续、已完成、引用有效且库集合相同的问答取最多 3 轮。库集合变化时从零开始。只有本轮重新获取的证据可用于金融回答。来源删除时 available=false 并排除该轮。撤权时按权限设计隐藏依赖该资料的整轮和来源信息，禁止进入记忆。重启前遗留 STREAMING 转 STOPPED。
 
 ## SP-08　答案与来源（DM-09）
 
@@ -233,7 +237,7 @@ data: {"trace_id":"tr_12","turn_id":"turn_12","seq":3,"event":"done","data":{"st
 | `/knowledge` | 左侧库列表、右侧逐文件进度。删除前提示不可恢复，未成功清理可再次请求删除。详情并排查看原文、增强文本和图表 |
 | `/experiments` | 单次配置不改变正式默认值，可查看每路状态、名次差和节点耗时，复制 Trace ID，不展示密钥或内部文件路径 |
 
-三页在 1366 × 768 下按钮可达，长表格可横向滚动。前端不持久化模型凭据。所有请求记录请求 ID、阶段、耗时、错误码；问答另记录 TTFT、模型用量和中断状态。耗时基于单调时钟；API 返回的时间戳用 UTC。日志不包含完整问题、文件原文或网页正文。
+各页在 1366 × 768 下按钮可达，长表格可横向滚动。前端不持久化模型凭据。所有请求记录请求 ID、阶段、耗时、错误码；问答另记录 TTFT、模型用量和中断状态。耗时基于单调时钟；API 返回的时间戳用 UTC。日志不包含完整问题、文件原文或网页正文。
 
 ## SP-11　验收追踪与补充测试
 
@@ -267,4 +271,25 @@ data: {"trace_id":"tr_12","turn_id":"turn_12","seq":3,"event":"done","data":{"st
 | BT-07 | 共享实体两份文档，删一份并使 Neo4j 清理暂时失败 | 立即读不到被删证据，其他来源仍有效；再次删除可完成清理 |
 | BT-08 | HyDE 生成虚构金额，原文没有对应值 | 假设文本只进入检索编码与实验详情，回答不引用或复述该金额 |
 
-**交付判定**　AT-01～12 每项须有实测结果。补充测试用于定位边界缺陷。服务不可用、凭据未配置或仅有模拟响应需单独标注，不能填为实测通过。
+**交付判定**　AT-01～12、PT-01～08 必须有实测通过记录，BT-01～08 逐项记录。影响权限、引用真实性或数据完整性的问题阻止发布。模拟响应不能代替真实服务成功。
+
+## SP-12　身份、授权与审计（DM-12～14）
+
+除健康摘要、登录和刷新入口外，所有业务请求先校验有效身份。刷新要求有效刷新凭据。路径仍省略 `/api/v1`。角色为 `user`、`knowledge_admin`、`system_admin`。主体使用 `subject_type`（user 或 group）和 `subject_id`。
+
+| 请求 | 输入及成功响应 | 边界 |
+|---|---|---|
+| POST `/auth/login` | username、password → 200，访问 JWT 和本人摘要，另发 HttpOnly 刷新 Cookie | 登录失败统一 401。密码使用 Argon2id 哈希，凭据不写日志 |
+| POST `/auth/refresh`、`/auth/logout` | 刷新返回 200 并轮换凭据，退出返回 204 并撤销当前会话 | 校验同源请求，失效凭据不可复用 |
+| GET `/auth/me`、PUT `/auth/password` | 200 本人摘要；旧密码、新密码 → 204 | 改密后撤销本人全部会话 |
+| GET、POST `/users`，PATCH `/users/{user_id}` | 分页用户、创建 201、更新 200。更新仅接受 role、enabled、group_ids | 仅系统管理员，禁用立即撤销会话，最后一个可用系统管理员受保护 |
+| PUT `/users/{user_id}/password` | 新密码 → 204 | 系统管理员重置后撤销目标用户全部会话 |
+| GET、POST `/groups`，PATCH、DELETE `/groups/{group_id}` | 分页组、创建 201、改名 200、删除 204 | 仅系统管理员。删除后该组不再贡献任何权限 |
+| GET、PUT `/knowledge-bases/{kb_id}/grants` | 读取或整体替换授权列表，200。每项为主体及 level（read 或 manage） | 仅系统管理员。禁止重复主体、未知主体，空数组清空显式授权 |
+| GET、PUT `/documents/{document_id}/permissions` | 200，mode 和 subjects。inherit 仅接受空列表，restricted 按允许名单执行 | 仅系统管理员，不允许通过文档获得库权限 |
+| GET `/audit-events` | 200 分页，按用户、action、时间、trace_id 检索 | 仅系统管理员，倒序、脱敏 |
+
+- 认证只确定当前用户。实际权限由[统一规则](PERMISSIONS.md)计算，列表、任务、召回、图谱每一跳、重排、外部调用与文件输出使用同一范围。权限依赖故障返回 503，禁止切换到不受限路径。
+- 响应前发现权限不足按 SP-01 处理。流中失权时停止后续内容和引用，连接可写时发 `error(ACCESS_REVOKED)`、`done(FAILED)`。禁用或撤权后不允许历史和追问恢复证据。
+- 前端新增 `/login`、`/admin`、`/profile`。用户管理分配固定角色和组，权限入口放在库和文档详情。路由根据本人能力控制显示，后端对直接请求独立校验。
+- 逐项执行 [PT-01～08](PERMISSIONS.md)，对照 HTTP 响应、实际送入检索与模型的样本 ID、审计结果和 Trace ID。
