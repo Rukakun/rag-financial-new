@@ -46,9 +46,7 @@ class NodeSplitChunks(NodeBase):
         while start < len(block.text):
             end = min(start + limit, len(block.text))
             if end < len(block.text):
-                boundary = block.text.rfind("\n", start + limit // 2, end)
-                if boundary >= 0:
-                    end = boundary + 1
+                end = split_boundary(block.text, start + limit // 2, end)
             text = block.text[start:end]
             breaks = text.count("\n")
             end_line = line + breaks - int(text.endswith("\n"))
@@ -57,6 +55,15 @@ class NodeSplitChunks(NodeBase):
                 block.paragraph, text, line, end_line, offset + start, original.page, original.section,
             )
             start, line, part = end, line + breaks, part + 1
+
+
+def split_boundary(text: str, lower: int, upper: int, separators=("\n\n", "\n", "。", "；", " ")) -> int:
+    """依次寻找段落、行、句子、空格边界，找不到时按长度截断。"""
+    if not separators:
+        return upper
+    separator, *remaining = separators
+    index = text.rfind(separator, lower, upper)
+    return index + len(separator) if index >= 0 else split_boundary(text, lower, upper, remaining)
 
 
 if __name__ == "__main__":

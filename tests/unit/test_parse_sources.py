@@ -9,8 +9,9 @@ import pymupdf
 from app.pipelines.ingest.nodes.a_validate_document import NodeValidateDocument
 from app.pipelines.ingest.nodes.b_parse_document import NodeParseDocument
 from app.pipelines.ingest.nodes.c_clean_content import NodeCleanContent
-from app.pipelines.ingest.nodes.e_split_chunks import NodeSplitChunks
+from app.pipelines.ingest.nodes.e_split_chunks import NodeSplitChunks, split_boundary
 from app.pipelines.ingest.state import demo_state
+from app.pipelines.ingest.document_metadata import DocumentMetadata, infer_metadata
 
 
 def parse(path, **options):
@@ -49,3 +50,33 @@ def test_pdf_and_mineru_manifest_keep_page(tmp_path):
     state = replace(demo_state(), document_path=path, filename=path.name, parser="mineru", mineru_root=tmp_path)
     result = NodeParseDocument()(NodeValidateDocument()(state))
     assert len(result.parsed_figures) == 1 and result.parsed_figures[0].page == 2
+
+
+def test_pdf_table_bookmark_and_running_header(tmp_path):
+    path = tmp_path / "layout.pdf"
+    with pymupdf.open() as pdf:
+        for _ in range(3):
+            page = pdf.new_page()
+            page.insert_text((72, 24), "Running header")
+            page.insert_text((72, 72), "Report body")
+        page = pdf[1]
+        for x in (60, 180, 300):
+            page.draw_line((x, 100), (x, 160))
+        for y in (100, 130, 160):
+            page.draw_line((60, y), (300, y))
+        for x, y, value in ((70, 118, "Metric"), (190, 118, "CNY million"),
+                            (70, 148, "Revenue"), (190, 148, "365,863")):
+            page.insert_text((x, y), value)
+        pdf.set_toc([[1, "Financials", 2]])
+        pdf.save(path)
+    chunks = parse(path)
+    table = next(chunk for chunk in chunks if "Revenue | 365,863" in chunk.text)
+    assert (table.page, table.section) == (2, "Financials")
+    assert "Metric | CNY million" in table.text
+    assert all("Running header" not in chunk.text for chunk in chunks)
+
+
+def test_metadata_and_split_fallback():
+    found = infer_metadata("青禾银行-2025年半年度报告.pdf", DocumentMetadata(year=2024))
+    assert found == DocumentMetadata("青禾银行", 2024, "半年报")
+    assert split_boundary("甲甲。乙乙乙", 2, 5) == 3

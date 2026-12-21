@@ -7,6 +7,7 @@ from re import match
 
 from app.adapters.figure_images import MAX_IMAGE_BYTES, image_reference
 from app.adapters.mineru_content import caption, image_rows
+from app.adapters.pdf_layout import page_sections, read_page, running_margins
 from app.adapters.pdf_parser import open_pdf
 
 from .state import ContentBlock
@@ -49,10 +50,11 @@ def from_pdf(path: Path):
     """每页按版面顺序保留正文，行号为该块内行号。"""
     blocks = []
     with open_pdf(path) as document:
-        for page in document:
-            text = page.get_text(sort=True)
-            if text.strip():
-                blocks.append(ContentBlock(len(blocks) + 1, text, 1, len(text.split("\n")), page=page.number + 1))
+        recurring = running_margins(document)
+        for page, section in zip(document, page_sections(document), strict=True):
+            for text in read_page(page, recurring):
+                blocks.append(ContentBlock(len(blocks) + 1, text, 1, len(text.split("\n")),
+                                           page=page.number + 1, section=section))
     return tuple(blocks)
 
 

@@ -17,6 +17,7 @@ class NodeEnrichMetadata(NodeBase):
             figure.paragraph: figure.description for figure in state.figure_descriptions
         }
         search_texts = []
+        labels = state.metadata.search_labels()
         for chunk in state.chunks:
             text = f"第 {chunk.paragraph} 段\n{chunk.text}"
             if state.document_path is not None:
@@ -31,6 +32,8 @@ class NodeEnrichMetadata(NodeBase):
             if description:
                 figure_labels = " ".join(filter(None, (chunk.figure_kind, chunk.figure_title)))
                 text = f"{text}\n图表模型说明：{figure_labels} {description}"
+            if labels:
+                text = f"{labels}\n{text}"
             search_texts.append(SearchText(chunk.chunk_id, text))
         return replace(state, search_texts=tuple(search_texts))
 

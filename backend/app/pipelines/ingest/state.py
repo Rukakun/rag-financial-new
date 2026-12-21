@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .document_metadata import DocumentMetadata
+
 if TYPE_CHECKING:
     from app.adapters.mineru_content import MineruResult
 
@@ -139,6 +141,7 @@ class IngestState:
     choose_graph_chunks: Callable[[tuple[Chunk, ...]], tuple[Chunk, ...]] | None = None  # 图谱抽取范围
     require_graph_access: Callable[[], None] | None = None  # 图谱外部调用前复核
     embedding_model_id: str | None = None  # BGE-M3 权重和词表版本
+    metadata: DocumentMetadata = DocumentMetadata()  # 资料主体、报告期和类型
     parser: str = "auto"  # 上传选择的解析器
     mineru_root: Path | None = None  # 离线清单根目录
     parse_pdf_remote: Callable[[Path], "MineruResult"] | None = None  # 授权后调用的远程解析器

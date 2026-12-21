@@ -26,6 +26,9 @@ class Document(BaseModel):
     status: str
     warnings: list[str] = []
     graph_ready: bool = False
+    company: str = ""
+    year: int | None = None
+    document_type: str = ""
 
 
 class KnowledgeBase(BaseModel):

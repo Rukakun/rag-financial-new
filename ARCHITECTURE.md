@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　真实 TXT 入库和问答可运行。多账号通过[本机 API](backend/app/api/README.md)读取 TXT、提问和管理授权，另提供离线入库与 LangGraph 问答骨架。环境初始化见 [README](README.md)。
+**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。线上问答入口仍为现有 Dense 和原文选证链路，另提供离线入库与 LangGraph 问答骨架。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
@@ -23,7 +23,7 @@ backend/app/pipelines/ingest/
 └── README.md    # 固定输入、预期输出、运行命令
 backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
 backend/app/cli/               # 本地依赖探测
-backend/app/api/               # API 契约、身份路由与账号管理
+backend/app/api/               # API 契约、身份、上传、任务与删除路由
 backend/app/security/          # 凭据签发、实时会话核验和访问范围
 backend/app/adapters/          # 模型接口、数据库 SDK 与远程读写探测
 backend/app/repositories/      # 切片、向量、图谱和发布记录的读写

@@ -1,5 +1,6 @@
 """回读索引后以单条 MongoDB 记录发布当前文档。"""
 
+from dataclasses import asdict
 from math import isclose
 
 from pymongo.errors import DuplicateKeyError, PyMongoError
@@ -73,6 +74,7 @@ class TxtPublication:
             "embedding_dimensions": len(state.embeddings[0].values),
             "chunk_count": result.indexed_chunk_count, "relation_count": result.relation_count,
             "warnings": list(state.warnings), "graph_ready": state.graph_ready,
+            **asdict(state.metadata),
         }
         try:
             with self.index.mongo() as db:

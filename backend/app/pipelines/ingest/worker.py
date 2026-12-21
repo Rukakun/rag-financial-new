@@ -13,6 +13,7 @@ from app.security.access_scope import ScopeDenied, calculate_scope
 
 from .base import NodeExecutionError
 from .describe_assets import capture_pdf_figures
+from .document_metadata import DocumentMetadata
 from .graph import run_ingest
 from .graph_selection import parse_selection
 from .nodes.j_verify_and_publish import GraphVerificationFailed
@@ -61,10 +62,12 @@ def checkpoint(app, row, stage):
 
 
 def process(app, row):
+    options = row["options"]
+    metadata = DocumentMetadata(options.get("company", ""), options.get("year"), options.get("document_type", ""))
     state = replace(demo_state(), sample_text="", task_id=row["_id"], filename=row["filename"],
                     knowledge_base_id=row["knowledge_base_id"], document_id=row["document_id"],
                     document_path=original_path(app.upload_root, row["_id"], row["filename"]),
-                    parser=row["options"].get("parser", "auto"))
+                    metadata=metadata, parser=options.get("parser", "auto"))
     if not app.txt_services:
         app.ingest_tasks.finish(state.task_id, "FAILED", error_code="INDEX_UNAVAILABLE")
         return
