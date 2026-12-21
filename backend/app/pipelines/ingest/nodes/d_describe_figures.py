@@ -13,6 +13,9 @@ class NodeDescribeFigures(NodeBase):
 
     def process(self, state: IngestState) -> IngestState:
         """将以「图：」开头的段落视为样例图注，并保留段落位置。"""
+        if state.document_path is not None:
+            # TXT 没有原图，图注仍留在正文切片供检索。
+            return replace(state, figure_descriptions=())
         figure_descriptions = tuple(
             FigureDescription(block.paragraph, "模拟图表说明，原图注：" + block.text)
             for block in state.cleaned_blocks
