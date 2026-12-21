@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　真实 TXT 入库、离线入库和 [LangGraph 问答骨架](backend/app/pipelines/query/README.md)可运行。十个节点处理内存中的虚构年报，产出可复现的模拟发布摘要。Python 3.11 开发工具由根目录的 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock) 定义。环境初始化见 [README](README.md)。
+**当前阶段**　真实 TXT 入库和[本地真实问答](backend/app/pipelines/query/README.md)可运行，另提供离线入库和 LangGraph 问答骨架。Python 3.11 开发工具由根目录的 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock) 定义。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
