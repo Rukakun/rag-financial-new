@@ -20,6 +20,9 @@ class TxtEvidence:
     start_line: int  # 起始行
     end_line: int  # 结束行
     text: str  # 原文
+    page: int | None = None  # PDF 物理页
+    section: str | None = None  # 完整章节路径
+    asset_id: str | None = None  # 可回查原图
 
 
 class TxtSearch:
@@ -84,4 +87,4 @@ class TxtSearch:
             item = by_ordinal[hit["id"]]
             if item["chunk_id"] != hit["entity"]["chunk_id"]:
                 raise ValueError("切片与发布索引不一致")
-            yield hit["distance"], TxtEvidence(**{key: item[key] for key in TxtEvidence.__dataclass_fields__})
+            yield hit["distance"], TxtEvidence(**{key: item[key] for key in TxtEvidence.__dataclass_fields__ if key in item})

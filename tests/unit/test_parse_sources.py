@@ -37,8 +37,15 @@ def test_pdf_and_mineru_manifest_keep_page(tmp_path):
     digest = sha256(path.read_bytes()).hexdigest()
     manifest = tmp_path / digest / "manifest.json"
     manifest.parent.mkdir()
+    picture = manifest.parent / "chart.png"
+    with pymupdf.open(path) as pdf:
+        picture.write_bytes(pdf[1].get_pixmap().tobytes("png"))
     manifest.write_text(dumps({"parser": "mineru", "sha256": digest, "blocks": [
-        {"type": "table", "text": "Revenue: 365,863 CNY million", "page": 2, "section": "Financials"},
+        {"type": "table", "text": "Revenue: 365,863 CNY million", "page": 2, "section": "Financials",
+         "image_ref": "chart.png"},
     ]}), encoding="utf-8")
     chunk = parse(path, parser="mineru", mineru_root=tmp_path)[0]
     assert chunk.page == 2 and chunk.section == "Financials"
+    state = replace(demo_state(), document_path=path, filename=path.name, parser="mineru", mineru_root=tmp_path)
+    result = NodeParseDocument()(NodeValidateDocument()(state))
+    assert len(result.parsed_figures) == 1 and result.parsed_figures[0].page == 2

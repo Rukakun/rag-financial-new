@@ -29,7 +29,8 @@ class NodeEnrichMetadata(NodeBase):
                 text = f"{chunk.section}\n{text}"
             description = descriptions_by_paragraph.get(chunk.paragraph)
             if description:
-                text = f"{text}\n图表模型说明：{description}"
+                figure_labels = " ".join(filter(None, (chunk.figure_kind, chunk.figure_title)))
+                text = f"{text}\n图表模型说明：{figure_labels} {description}"
             search_texts.append(SearchText(chunk.chunk_id, text))
         return replace(state, search_texts=tuple(search_texts))
 

@@ -7,6 +7,9 @@ from time import monotonic, sleep
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
+from .figure_images import MAX_IMAGE_BYTES, image_reference
+from .mineru_content import image_rows
+
 import httpx
 
 BASE = "https://mineru.net/api/v4"
@@ -31,7 +34,7 @@ def signed_url(value: str) -> str:
     return value
 
 
-def extract(path: Path, task_id: str, token: str, timeout: float, require_access):
+def extract(path: Path, task_id: str, token: str, timeout: float, require_access, max_figures: int):
     deadline = monotonic() + 240
     with httpx.Client(timeout=timeout, follow_redirects=False) as client:
         headers = {"Authorization": f"Bearer {token}"}
@@ -54,12 +57,12 @@ def extract(path: Path, task_id: str, token: str, timeout: float, require_access
                     raise ValueError("MinerU 解析失败")
                 if row.get("data_id") == task_id and row["state"] == "done":
                     require_access()
-                    return download(client, signed_url(row["full_zip_url"]))
+                    return download(client, signed_url(row["full_zip_url"]), max_figures)
             sleep(2)
     raise TimeoutError("MinerU 解析超时")
 
 
-def download(client, url):
+def download(client, url, max_figures):
     result = BytesIO()
     with client.stream("GET", url) as response:
         response.raise_for_status()
@@ -71,4 +74,14 @@ def download(client, url):
         files = [member for member in archive.infolist() if member.filename.endswith("_content_list.json")]
         if len(files) != 1 or files[0].file_size > MAX_RESULT:
             raise ValueError("MinerU 内容清单无效")
-        return loads(archive.read(files[0]))
+        member = files[0]
+        prefix = member.filename.rpartition("/")[0]
+
+        def read_image(reference):
+            name = str(image_reference(reference))
+            item = archive.getinfo(f"{prefix}/{name}" if prefix else name)
+            if item.file_size > MAX_IMAGE_BYTES:
+                raise ValueError("图片超过大小限制")
+            return archive.read(item)
+
+        return image_rows(loads(archive.read(member)), read_image, max_figures)

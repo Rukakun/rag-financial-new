@@ -23,7 +23,8 @@ class NodeSplitChunks(NodeBase):
             )
             figure_chunks = tuple(
                 Chunk(f"{state.document_id}-figure-{figure.asset_id}", figure.paragraph, figure.caption,
-                      1, max(1, len(figure.caption.splitlines())), 0, figure.page, asset_id=figure.asset_id)
+                      1, max(1, len(figure.caption.splitlines())), 0, figure.page, asset_id=figure.asset_id,
+                      figure_kind=figure.kind or None, figure_title=figure.title or None)
                 for figure in state.figure_descriptions if figure.asset_id is not None
             )
             return replace(state, chunks=chunks + figure_chunks)

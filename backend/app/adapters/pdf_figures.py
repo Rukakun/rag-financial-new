@@ -10,10 +10,7 @@ from app.pipelines.ingest.state import FigureSource
 
 from .pdf_parser import open_pdf
 
-MAX_FIGURES = 8
-
-
-def source_figures(path: Path) -> Iterator[FigureSource]:
+def source_figures(path: Path, limit: int) -> Iterator[FigureSource]:
     with open_pdf(path) as document:
         supplied = 0
         for page in document:
@@ -26,7 +23,7 @@ def source_figures(path: Path) -> Iterator[FigureSource]:
                 pixels = page.get_pixmap(dpi=max(1, int(scale * 72)), clip=bounds, alpha=False)
                 yield FigureSource(page.number + 1, caption, pixels.tobytes("png"))
                 supplied += 1
-                if supplied >= MAX_FIGURES:
+                if supplied >= limit:
                     return
 
 

@@ -112,6 +112,8 @@
 
 合成 PDF 含嵌入收入图及 `Figure 1. 2024 Revenue Breakdown` 图注。真实 VLM 返回说明并进入检索文本，图表切片正文只保留原图注。已登录 HTTP API 回读 PNG，未登录返回 401。上传 Trace ID 为 `6a6922a8c00d43599bf3e33566c4ff5c`。
 
+补测本地 PDF、MinerU API 和按哈希加载的 MinerU 离线清单。三路均用真实 VLM 生成图表类型、标题和说明，Dense 召回结果绑定原图，授权接口回读 PNG，匿名请求返回 401。离线清单图注 `MinerU source chart 2024` 与嵌入图的原文图注不同，用于确认采用了清单图片。上传 Trace ID 分别为 `e1874d7b1e974dde8a9674438eb33131`、`b0640e5ee3374692861cecfaf59c824f`、`843c3387f3224f0b89d3b31f19174e4e`。
+
 ## P4-04 三路索引
 
 使用本机实际 BGE-M3 权重和远程 MongoDB、Milvus 上传公开年报 TXT。发布前分别查询 Dense、Sparse、BM25 并回查相同任务的切片键与 Dense 数值。任务完成并回读已发布切片，上传 Trace ID 为 `903234302e6d45a8b478f9c9fa097589`，授权问答请求 Trace ID 为 `7ce7850efbd941689a3908fb931ff3b8`。

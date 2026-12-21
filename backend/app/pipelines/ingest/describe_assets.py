@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from uuid import uuid4
 
-from app.adapters.figure_model import describe_figure
+from app.adapters.figure_model import FigureCaption, describe_figure
 from app.adapters.pdf_figures import source_figures
 
 from .state import FigureDescription, IngestState
@@ -13,7 +13,8 @@ from .upload_files import figure_path
 def capture_pdf_figures(app, state: IngestState, model, require_access: Callable):
     descriptions = []
     warnings = set()
-    for ordinal, source in enumerate(source_figures(state.document_path), 1):
+    sources = state.parsed_figures or source_figures(state.document_path, state.max_figures)
+    for ordinal, source in enumerate(sources, 1):
         require_access()
         asset_id = uuid4().hex
         target = figure_path(app.upload_root, state.task_id, asset_id)
@@ -22,11 +23,12 @@ def capture_pdf_figures(app, state: IngestState, model, require_access: Callable
         try:
             description = describe_figure(model, source.image)
         except Exception:
-            description = ""
+            description = FigureCaption("", "", "")
             warnings.add("FIGURE_DESCRIPTION_FAILED")
-        if description or source.caption:
+        if description.description or source.caption:
             descriptions.append(FigureDescription(
-                len(state.blocks) + ordinal, description, asset_id, source.page, source.caption,
+                max(block.paragraph for block in state.blocks) + ordinal, description.description,
+                asset_id, source.page, source.caption, description.kind, description.title,
             ))
         else:
             target.unlink(missing_ok=True)

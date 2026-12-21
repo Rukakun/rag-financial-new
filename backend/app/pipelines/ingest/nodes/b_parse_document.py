@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .a_validate_document import NodeValidateDocument
 
-from ..parse_sources import ParserError, from_manifest, from_markdown, from_pdf, manifest_block
+from ..parse_sources import ParserError, from_manifest, from_markdown, from_pdf, mineru_blocks
 from ..base import NodeBase
 from ..state import ContentBlock, IngestState, demo_state
 
@@ -23,10 +23,10 @@ class NodeParseDocument(NodeBase):
         if state.document_path is not None:
             if not state.validated:
                 raise ValueError("解析需要已校验的原件")
-            blocks = self._parse_source(state)
-            if not any(block.text.strip() for block in blocks):
+            parsed = self._parse_source(state)
+            if not any(block.text.strip() for block in parsed.blocks):
                 raise ParserError("EMPTY_DOCUMENT")
-            return replace(state, blocks=blocks)
+            return parsed
         paragraphs = [line for line in state.sample_text.splitlines() if line.strip()]
         blocks = tuple(
             ContentBlock(paragraph=position, text=line)
@@ -35,24 +35,24 @@ class NodeParseDocument(NodeBase):
         return replace(state, blocks=blocks)
 
 
-    def _parse_source(self, state: IngestState) -> tuple[ContentBlock, ...]:
+    def _parse_source(self, state: IngestState) -> IngestState:
         suffix = state.document_path.suffix.lower()
         if suffix in {".md", ".markdown"}:
-            return from_markdown(state.validated_text)
+            return replace(state, blocks=from_markdown(state.validated_text))
         if suffix == ".txt":
-            return tuple(self._parse_txt(state.validated_text))
+            return replace(state, blocks=tuple(self._parse_txt(state.validated_text)))
         if state.parser == "mineru":
             if state.mineru_root is None:
                 raise ParserError("PARSER_UNAVAILABLE")
-            return from_manifest(state.document_path, state.mineru_root)
-        if state.parser == "mineru_api":
+            result = from_manifest(state.document_path, state.mineru_root, state.max_figures)
+        elif state.parser == "mineru_api":
             if state.parse_pdf_remote is None:
                 raise ParserError("MINERU_UNCONFIGURED")
-            rows = state.parse_pdf_remote(state.document_path)
-            return tuple(manifest_block(index, {"text": row.get("text") or row.get("table_body") or "",
-                                                "page": row["page_idx"] + 1})
-                         for index, row in enumerate(rows, 1))
-        return from_pdf(state.document_path)
+            result = state.parse_pdf_remote(state.document_path)
+        else:
+            return replace(state, blocks=from_pdf(state.document_path))
+        return replace(state, blocks=tuple(mineru_blocks(result.rows)), parsed_figures=result.figures,
+                       warnings=(*state.warnings, *result.warnings))
 
     @staticmethod
     def _parse_txt(text: str) -> Iterator[ContentBlock]:

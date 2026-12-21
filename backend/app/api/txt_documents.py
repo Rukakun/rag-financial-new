@@ -47,6 +47,8 @@ class Chunk(BaseModel):
     section: str | None = None
     asset_id: str | None = None
     search_text: str | None = None
+    figure_kind: str | None = None
+    figure_title: str | None = None
 
 
 class DocumentPage(BaseModel):

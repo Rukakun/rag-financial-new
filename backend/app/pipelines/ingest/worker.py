@@ -35,7 +35,10 @@ def consume(app, stop):
                 with app.account_lock:
                     row = app.ingest_tasks.claim()
                 if row:
-                    process(app, row)
+                    try:
+                        process(app, row)
+                    except Exception as error:
+                        record_failure(app, row["_id"], error)
                 clean_unpublished(app)
                 if row:
                     continue
@@ -69,6 +72,7 @@ def process(app, row):
     config = search.index.config
     token = config.environment.get("MINERU_API_TOKEN") or config.environment.get("MINERU_TOKEN")
     root = config.environment.get("MINERU_OFFLINE_ROOT")
+    max_figures = min(20, max(1, int(config.environment.get("INGEST_MAX_FIGURES") or "5")))
 
     def require_stage_access(stage):
         with app.account_lock:
@@ -76,7 +80,8 @@ def process(app, row):
 
     def parse_remote(path):
         try:
-            return mineru.extract(path, state.task_id, token, config.timeout_seconds, lambda: require_stage_access("parse"))
+            return mineru.extract(path, state.task_id, token, config.timeout_seconds,
+                                  lambda: require_stage_access("parse"), max_figures)
         except TaskStopped:
             raise
         except TimeoutError as error:
@@ -84,7 +89,8 @@ def process(app, row):
         except Exception as error:
             raise ParserError("PARSER_FAILED") from error
 
-    state = replace(state, mineru_root=Path(root) if root else None, parse_pdf_remote=parse_remote if token else None)
+    state = replace(state, mineru_root=Path(root) if root else None, max_figures=max_figures,
+                    parse_pdf_remote=parse_remote if token else None)
     publication = TxtPublication(search.index)
     state, relations = configure_graph(app, row, state, config, require_stage_access)
     def execute(position, node, current):
