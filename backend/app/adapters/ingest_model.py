@@ -28,7 +28,7 @@ class IngestModel:
             response = httpx.post(
                 f"{str(url).rstrip('/')}/{endpoint}", json={"model": model, **payload},
                 headers={"Authorization": f"Bearer {key}"}, follow_redirects=False,
-                timeout=self.config.timeout_seconds,
+                timeout=self.config.ingest_model_timeout_seconds,
             )
         except (httpx.HTTPError, httpx.InvalidURL) as error:
             raise RuntimeError(f"{model_variable} 连接失败（{type(error).__name__}）") from None

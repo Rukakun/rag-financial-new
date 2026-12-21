@@ -1,2 +1,4 @@
 probe_timeout_seconds: 5
 log_level: INFO
+
+ingest_model_timeout_seconds: 45
