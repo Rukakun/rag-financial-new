@@ -1,0 +1,33 @@
+# 离线入库骨架
+
+[graph.py](graph.py) 按顺序调用十个节点，每个节点的 `process(state)` 返回更新后的状态。[state.py](state.py) 声明输入、各节点产物和固定的虚构年报样例。[base.py](base.py) 统一记录任务和节点标识，失败时保留原始异常链。
+
+| 节点 | 产物 |
+|---|---|
+| [a 校验](nodes/a_validate_document.py) | 输入通过校验 |
+| [b 解析](nodes/b_parse_document.py) | 按非空行组织的段落 |
+| [c 清洗](nodes/c_clean_content.py) | 去除段落首尾空白的内容块 |
+| [d 说明](nodes/d_describe_figures.py) | 带段落位置的模拟图表说明 |
+| [e 切片](nodes/e_split_chunks.py) | 带稳定标识及段落位置的切片 |
+| [f 增强](nodes/f_enrich_metadata.py) | 加入位置及图表说明的检索文本 |
+| [g 编码](nodes/g_generate_embeddings.py) | 以字符数和行数构造的占位向量 |
+| [h 索引](nodes/h_store_indexes.py) | 模拟登记的切片标识 |
+| [i 关系](nodes/i_extract_relations.py) | 由固定样例句生成的关系及来源 |
+| [j 核验](nodes/j_verify_and_publish.py) | 切片与关系的模拟发布摘要 |
+
+## 运行
+
+用 Python 3.11，在项目根目录打开 PowerShell 后执行。
+
+```powershell
+Set-Location backend
+python -m app.pipelines.ingest.nodes.e_split_chunks
+python -m app.pipelines.ingest.graph
+python -m unittest discover -s ../tests/unit -p 'test_ingest_skeleton.py' -v
+```
+
+如果默认的 `python` 不是 3.11，本机可以用 `& 'D:\env\python3.11\python.exe'` 替换。每个节点模块自带固定输入，替换上面的模块名即可单独运行。
+
+独立运行 e 节点会输出一个来源为第 1 段的切片 `demo-doc-1`。整条流程打印 a 到 j 的执行记录及 `SimulatedResult(indexed_chunk_count=2, relation_count=1, simulated=True)`。
+
+整条流程只在内存中处理虚构文本。索引和发布仅用来检查节点间的数据传递。

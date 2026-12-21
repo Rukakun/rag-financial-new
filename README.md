@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2
 
-本地多账号演示，演示资料限公开金融文档。当前处于文档阶段，尚未生成应用代码。下一步为 [P1-01 离线入库骨架](docs/TASKS.md)。
+本地多账号演示，演示资料限公开金融文档。当前可运行离线入库骨架，使用虚构年报演示从校验到模拟发布。运行命令见[入库流程](backend/app/pipelines/ingest/README.md)。
 
 ## 从这里开始
 
@@ -37,4 +37,4 @@ git diff HEAD
 
 ## 本地开发
 
-本机可用 `D:\env\python3.11\python.exe`（3.11.18）。首张任务卡只需标准库，命令见[任务清单](docs/TASKS.md)。后续阶段再核实 uv、Node、Compose、数据服务和模型凭据。请把演示原件放在 `data/` 或 `tests/fixtures/local/`，密钥放入被忽略的 `.env`。
+本机可用 `D:\env\python3.11\python.exe`（3.11.18）。目前只需标准库。后续阶段再核实 uv、Node、Compose、数据服务和模型凭据。请把演示原件放在 `data/` 或 `tests/fixtures/local/`，密钥放入被忽略的 `.env`。

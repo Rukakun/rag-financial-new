@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　已建立文档基线，尚无业务代码。现有入口为 [README](README.md)、[协作规则](AGENTS.md)、[需求](docs/PRD_Demo.md)、[权限](docs/PERMISSIONS.md)和[任务](docs/TASKS.md)。
+**当前阶段**　离线入库骨架可运行。十个节点处理内存中的虚构年报，产出可复现的模拟发布摘要。项目导航见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
@@ -10,7 +10,7 @@
 2. 用户选库提问 → 验证身份与范围 → 理解 → 增强 → 召回 → 融合与重排 → 有据回答和引用。
 3. 实验台复用问答前四个节点与证据构建，跳过回答。闲聊从理解直接到回答。
 
-## 第一张卡计划创建的目录
+## 当前代码目录
 
 ```text
 backend/app/pipelines/ingest/
@@ -22,7 +22,7 @@ backend/app/pipelines/ingest/
 tests/unit/      # 离线运行顺序与状态测试
 ```
 
-仅[首张任务卡](docs/TASKS.md)列出的骨架进入下一轮。此后每次实现同步更新本页目录与运行命令。
+在 `backend/` 下运行 `python -m app.pipelines.ingest.graph`。单节点命令和预期结果见[入库流程](backend/app/pipelines/ingest/README.md)。
 
 ## 状态由谁负责
 
@@ -32,7 +32,7 @@ tests/unit/      # 离线运行顺序与状态测试
 | 权限 AccessScope | 当前身份、操作、选库 → 允许的库与文档 | 账号、组、授权及审计存 MongoDB，范围仅在请求内有效 |
 | 问答 QueryState | 问题、本人最近 3 轮、范围 → 查询计划、候选、排名、证据、回答 | 本人会话及来源依赖存 MongoDB，正文与引用用 SSE 返回，实验结果仅返回本次请求 |
 
-## 实现边界
+## 后续实现边界
 
 Python 3.11 模块化单体。FastAPI 只处理请求、鉴权入口与响应。入库由单进程队列驱动，问答使用 LangGraph。权限计算独立于业务节点。配置、提示词、外部 SDK、数据库读写分开放置。Vue 3 页面负责组合，Pinia 管理跨页状态。
 

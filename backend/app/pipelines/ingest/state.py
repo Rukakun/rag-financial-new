@@ -1,0 +1,95 @@
+"""入库节点共享的状态契约和固定调试输入。"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ContentBlock:
+    """保留段落位置，供后面的切片和图表说明引用。"""
+
+    paragraph: int  # 段落在样例中的位置，从 1 起
+    text: str  # 该阶段的段落文字
+
+
+@dataclass(frozen=True)
+class FigureDescription:
+    """关联图注所在段落与模拟说明。"""
+
+    paragraph: int  # 图注所在的原段落
+    description: str  # 模拟生成的说明
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """从内容块构造的可定位切片。"""
+
+    chunk_id: str  # 在同一文档内稳定的切片标识
+    paragraph: int  # 来源段落的位置
+    text: str  # 清洗后的切片正文
+
+
+@dataclass(frozen=True)
+class SearchText:
+    """供后续编码使用的检索文本。"""
+
+    chunk_id: str  # 对应的切片标识
+    text: str  # 拼接定位信息及图表说明后的文本
+
+
+@dataclass(frozen=True)
+class Embedding:
+    """与切片对应的占位向量。"""
+
+    chunk_id: str  # 对应的切片标识
+    values: tuple[float, ...]  # 由样例文本算出的确定性数值
+
+
+@dataclass(frozen=True)
+class Relation:
+    """带切片来源的模拟三元组。"""
+
+    subject: str  # 主体
+    predicate: str  # 关系
+    object_name: str  # 客体名称
+    chunk_id: str  # 提供证据的切片标识
+
+
+@dataclass(frozen=True)
+class SimulatedResult:
+    """离线检查通过后得到的模拟发布摘要。"""
+
+    indexed_chunk_count: int  # 模拟索引中覆盖的切片数量
+    relation_count: int  # 通过来源检查的关系数量
+    simulated: bool = True  # 标识离线模拟
+
+
+@dataclass(frozen=True)
+class IngestState:
+    """任务输入和各节点的输出，按流程顺序排列。"""
+
+    task_id: str  # 任务标识，用于日志定位
+    knowledge_base_id: str  # 目标知识库标识
+    document_id: str  # 当前文档标识
+    filename: str  # 样例文件名
+    sample_text: str  # 内存中的虚构年报文本
+    validated: bool = False  # a 校验通过时置为真
+    blocks: tuple[ContentBlock, ...] = ()  # b 解析得到的段落
+    cleaned_blocks: tuple[ContentBlock, ...] = ()  # c 清洗后的段落
+    figure_descriptions: tuple[FigureDescription, ...] = ()  # d 模拟说明
+    chunks: tuple[Chunk, ...] = ()  # e 切片及其来源
+    search_texts: tuple[SearchText, ...] = ()  # f 增强后的检索文本
+    embeddings: tuple[Embedding, ...] = ()  # g 模拟向量
+    indexed_chunk_ids: tuple[str, ...] = ()  # h 模拟入索引的切片标识
+    relations: tuple[Relation, ...] = ()  # i 模拟关系及其证据
+    simulated_result: SimulatedResult | None = None  # j 核验后的模拟摘要
+
+
+def demo_state() -> IngestState:
+    """构造虚构年报的固定输入，供命令行调试和测试复用。"""
+    return IngestState(
+        task_id="demo-task",
+        knowledge_base_id="demo-kb",
+        document_id="demo-doc",
+        filename="青禾银行-2025-年报样例.txt",
+        sample_text="  青禾银行发行绿色债券。\n\n图：收入构成  ",
+    )

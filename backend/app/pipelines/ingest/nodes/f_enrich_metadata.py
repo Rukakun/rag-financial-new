@@ -1,0 +1,35 @@
+"""将段落位置和图表说明补充到检索文本。"""
+
+from dataclasses import replace
+
+from ..base import NodeBase
+from ..state import Chunk, FigureDescription, IngestState, SearchText, demo_state
+
+
+class NodeEnrichMetadata(NodeBase):
+    """将段落位置和图表说明补充到检索文本。"""
+
+    name = "f_enrich_metadata"
+
+    def process(self, state: IngestState) -> IngestState:
+        """按段落位置补充说明，切片正文保持原样。"""
+        descriptions_by_paragraph = {
+            figure.paragraph: figure.description for figure in state.figure_descriptions
+        }
+        search_texts = []
+        for chunk in state.chunks:
+            text = f"第 {chunk.paragraph} 段\n{chunk.text}"
+            description = descriptions_by_paragraph.get(chunk.paragraph)
+            if description is not None:
+                text = f"{text}\n{description}"
+            search_texts.append(SearchText(chunk.chunk_id, text))
+        return replace(state, search_texts=tuple(search_texts))
+
+
+if __name__ == "__main__":
+    state = replace(
+        demo_state(),
+        chunks=(Chunk("demo-doc-2", 2, "图：收入构成"),),
+        figure_descriptions=(FigureDescription(2, "模拟图表说明"),),
+    )
+    print("模拟检索文本", NodeEnrichMetadata()(state).search_texts)
