@@ -18,11 +18,23 @@ class ContentBlock:
 
 
 @dataclass(frozen=True)
+class FigureSource:
+    """已定位的 PDF 图片。"""
+
+    page: int  # PDF 物理页码
+    caption: str  # 紧邻原图的原文图注
+    image: bytes  # PNG 图片内容
+
+
+@dataclass(frozen=True)
 class FigureDescription:
     """关联图注所在段落与模拟说明。"""
 
     paragraph: int  # 图注所在的原段落
-    description: str  # 模拟生成的说明
+    description: str  # 生成说明
+    asset_id: str | None = None  # 原图标识
+    page: int | None = None  # 物理页
+    caption: str = ""  # 原图注
 
 
 @dataclass(frozen=True)
@@ -37,6 +49,7 @@ class Chunk:
     paragraph_offset: int | None = None  # 切片在原始段落内的字符偏移
     page: int | None = None  # PDF 物理页码
     section: str | None = None  # 完整章节路径
+    asset_id: str | None = None  # 图表切片的原图标识
 
 
 @dataclass(frozen=True)
@@ -106,6 +119,8 @@ class IngestState:
     simulated_result: SimulatedResult | None = None  # j 核验后的模拟摘要
     document_path: Path | None = None  # A 节点使用的本地 TXT 原件路径
     validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
+    capture_figures: Callable[[], tuple[tuple[FigureDescription, ...], tuple[str, ...]]] | None = None  # 原图和说明
+    warnings: tuple[str, ...] = ()  # 可降级加工告警
     parser: str = "auto"  # 上传选择的解析器
     mineru_root: Path | None = None  # 离线清单根目录
     parse_pdf_remote: Callable[[Path], list[dict]] | None = None  # 授权后调用的远程解析器

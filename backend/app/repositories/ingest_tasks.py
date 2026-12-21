@@ -20,6 +20,7 @@ class IngestTask(BaseModel):
     status: Literal["PENDING", "PROCESSING", "COMPLETED", "FAILED", "CANCELLED"]
     stage: str  # 当前加工阶段
     error_code: str | None = None  # 安全错误码
+    warnings: list[str] = []  # 可降级加工告警
     created_at: datetime  # 提交时间
 
 

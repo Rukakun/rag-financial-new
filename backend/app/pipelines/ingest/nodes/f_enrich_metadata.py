@@ -28,8 +28,8 @@ class NodeEnrichMetadata(NodeBase):
             if chunk.section:
                 text = f"{chunk.section}\n{text}"
             description = descriptions_by_paragraph.get(chunk.paragraph)
-            if description is not None:
-                text = f"{text}\n{description}"
+            if description:
+                text = f"{text}\n图表模型说明：{description}"
             search_texts.append(SearchText(chunk.chunk_id, text))
         return replace(state, search_texts=tuple(search_texts))
 

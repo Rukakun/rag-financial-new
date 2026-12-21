@@ -39,9 +39,10 @@ class NodeVerifyAndPublish(NodeBase):
         if state.indexed_chunk_ids != tuple(chunk.chunk_id for chunk in state.chunks):
             raise ValueError("索引范围与切片标识不一致")
         originals = {block.paragraph: block.text for block in state.blocks}
+        captions = {figure.asset_id: figure.caption for figure in state.figure_descriptions}
         for chunk in state.chunks:
             offset = chunk.paragraph_offset
-            raw = originals[chunk.paragraph]
+            raw = captions[chunk.asset_id] if chunk.asset_id else originals[chunk.paragraph]
             if offset is None or offset < 0 or raw[offset:offset + len(chunk.text)] != chunk.text:
                 raise ValueError("切片无法按原始位置回查")
         self.publication.verify_indexes(state)

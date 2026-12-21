@@ -21,6 +21,13 @@ def original_path(root: Path, task_id: str, filename: str = "file.txt") -> Path:
     return root / (task_id + suffix)
 
 
+def figure_path(root: Path, task_id: str, asset_id: str) -> Path:
+    directory = original_path(root, task_id).with_suffix(".assets")
+    if len(asset_id) != 32 or any(char not in "0123456789abcdef" for char in asset_id):
+        raise ValueError("无效原图标识")
+    return directory / (asset_id + ".png")
+
+
 def save_original(source: BinaryIO, path: Path) -> str:
     digest = sha256()
     size = 0

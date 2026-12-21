@@ -22,10 +22,10 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 - `POST /api/v1/query/txt` 接受 `kb_ids` 和 `question`，返回 JSON 答案、引用及 Trace ID。模型与向量服务沿用 TXT 入库的配置。生成期间失权返回 `ACCESS_REVOKED`，答案和引用不交付。
 - `GET /api/v1/audit-events` 仅系统管理员可读，支持 `user_id`、`action`、`trace_id`、`since`、`until` 和分页。
 
-本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。原件与图表、任务、实验、会话历史及 SSE 随后续功能卡提供并接入相同授权规则。
+本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。实验、会话历史及 SSE 随后续功能卡提供并接入相同授权规则。
 
 ## 上传与加工
 
 知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown 和 PDF。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
 
-PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。清单结构见 [SP-03](../../../docs/SPECS.md#sp-03正文图表和图谱dm-0305)。
+PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。PDF 中符合尺寸条件的嵌入图片最多处理八张，使用 `VL_MODEL` 生成检索说明。已发布的上传原件和 PNG 按文档权限通过 `/file` 与 `/assets/{asset_id}` 回查。图表说明失败记录告警，原有正文继续加工。清单结构见 [SP-03](../../../docs/SPECS.md#sp-03正文图表和图谱dm-0305)。

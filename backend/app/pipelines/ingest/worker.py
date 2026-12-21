@@ -10,10 +10,11 @@ from app.repositories.txt_publication import PublicationUncertain, TxtPublicatio
 from app.security.access_scope import ScopeDenied, calculate_scope
 
 from .base import NodeExecutionError
+from .describe_assets import capture_pdf_figures
 from .graph import run_ingest
 from .parse_sources import ParserError
 from .state import demo_state
-from .upload_files import original_path
+from .upload_files import figure_path, original_path
 
 LOGGER = logging.getLogger(__name__)
 STAGES = ("parse", "parse", "parse", "figures", "chunk", "chunk", "embed", "index", "graph", "verify")
@@ -62,13 +63,13 @@ def process(app, row):
     token = config.environment.get("MINERU_API_TOKEN") or config.environment.get("MINERU_TOKEN")
     root = config.environment.get("MINERU_OFFLINE_ROOT")
 
-    def require_parse_access():
+    def require_stage_access(stage):
         with app.account_lock:
-            checkpoint(app, row, "parse")
+            checkpoint(app, row, stage)
 
     def parse_remote(path):
         try:
-            return mineru.extract(path, state.task_id, token, config.timeout_seconds, require_parse_access)
+            return mineru.extract(path, state.task_id, token, config.timeout_seconds, lambda: require_stage_access("parse"))
         except TaskStopped:
             raise
         except TimeoutError as error:
@@ -84,9 +85,17 @@ def process(app, row):
         nonlocal staged
         with app.account_lock:
             checkpoint(app, row, STAGES[position])
+            if position == 3 and current.document_path.suffix.lower() == ".pdf":
+                source = current
+                current = replace(source, capture_figures=lambda: capture_pdf_figures(
+                    app, source, model, lambda: require_stage_access("figures"),
+                ))
             if position == 9:
+                if any(not figure_path(app.upload_root, state.task_id, item.asset_id).is_file()
+                       for item in current.figure_descriptions if item.asset_id):
+                    raise ValueError("原图未能回读")
                 result = node(current)
-                app.ingest_tasks.finish(state.task_id, "COMPLETED", stage="finished")
+                app.ingest_tasks.finish(state.task_id, "COMPLETED", stage="finished", warnings=list(result.warnings))
                 return result
         staged = staged or position == 7
         return node(current)
@@ -98,6 +107,8 @@ def process(app, row):
         cleanup_staging(publication, state, staged)
     except Exception as error:
         cause = error.__cause__ if isinstance(error, NodeExecutionError) else error
+        LOGGER.error("入库失败 task_id=%s node=%s error=%s", state.task_id,
+                     error.node_name if isinstance(error, NodeExecutionError) else "worker", type(cause).__name__)
         if isinstance(cause, PublicationUncertain):
             LOGGER.error("发布结果不明确 task_id=%s", state.task_id)
             return

@@ -107,3 +107,7 @@
 ## P4-02 多格式解析
 
 真实远程服务下，Markdown 保留章节 `Performance`，PyMuPDF 与 MinerU API 均保留 PDF 物理页 1。三个文件均发布成功并回读切片。对应上传 Trace ID 为 `208b059fb62e44b48c5100f794600482`、`6099b095969946eab19386ebe0743628`、`812ed3c8a4c0488fa3751028471afa0d`。临时数据已清理。
+
+## P4-03 图表和原图回查
+
+合成 PDF 含嵌入收入图及 `Figure 1. 2024 Revenue Breakdown` 图注。真实 VLM 返回说明并进入检索文本，图表切片正文只保留原图注。已登录 HTTP API 回读 PNG，未登录返回 401。上传 Trace ID 为 `6a6922a8c00d43599bf3e33566c4ff5c`。

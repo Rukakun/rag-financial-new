@@ -57,6 +57,7 @@ class TxtPublication:
             "embedding_model": self.index.config.environment["EMBEDDING_MODEL"],
             "embedding_dimensions": len(state.embeddings[0].values),
             "chunk_count": result.indexed_chunk_count, "relation_count": result.relation_count,
+            "warnings": list(state.warnings),
         }
         try:
             with self.index.mongo() as db:

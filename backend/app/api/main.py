@@ -20,7 +20,7 @@ from app.repositories.permissions import Permissions
 from app.repositories.txt_index import TxtIndex
 from app.repositories.txt_search import TxtSearch
 from app.security.session_service import PASSWORDS, Identity, InvalidCredentials, Sessions
-from . import audit, auth, groups, ingest_tasks, knowledge_bases, permissions, txt_documents, txt_query, users
+from . import audit, auth, document_files, groups, ingest_tasks, knowledge_bases, permissions, txt_documents, txt_query, users
 from .contracts import ApiError, install_contracts
 
 
@@ -96,7 +96,7 @@ def install_routes(app: FastAPI) -> None:
     """注册身份、授权管理和受保护的 TXT 入口。"""
     install_contracts(app)
     audit.install_audit(app)
-    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, knowledge_bases, ingest_tasks):
+    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, knowledge_bases, ingest_tasks, document_files):
         app.include_router(module.router, prefix="/api/v1")
 
     @app.get("/api/v1/health")

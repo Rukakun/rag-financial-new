@@ -21,7 +21,12 @@ class NodeSplitChunks(NodeBase):
                 for block in state.cleaned_blocks
                 for chunk in self._split_block(state.document_id, block, originals[block.paragraph])
             )
-            return replace(state, chunks=chunks)
+            figure_chunks = tuple(
+                Chunk(f"{state.document_id}-figure-{figure.asset_id}", figure.paragraph, figure.caption,
+                      1, max(1, len(figure.caption.splitlines())), 0, figure.page, asset_id=figure.asset_id)
+                for figure in state.figure_descriptions if figure.asset_id is not None
+            )
+            return replace(state, chunks=chunks + figure_chunks)
         chunks = tuple(
             Chunk(f"{state.document_id}-{block.paragraph}", block.paragraph, block.text)
             for block in state.cleaned_blocks

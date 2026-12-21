@@ -19,6 +19,7 @@ class Document(BaseModel):
     filename: str
     chunk_count: int
     status: str
+    warnings: list[str] = []
 
 
 class KnowledgeBase(BaseModel):
@@ -38,6 +39,7 @@ class Chunk(BaseModel):
     text: str
     page: int | None = None
     section: str | None = None
+    asset_id: str | None = None
 
 
 class DocumentPage(BaseModel):
