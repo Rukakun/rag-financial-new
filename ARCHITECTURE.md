@@ -23,6 +23,8 @@ backend/app/pipelines/ingest/
 └── README.md    # 固定输入、预期输出、运行命令
 backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
 backend/app/cli/               # 本地依赖探测
+backend/app/api/               # API 契约、身份路由与账号管理
+backend/app/security/          # 凭据签发和服务端会话核验
 backend/app/adapters/          # 模型接口、数据库 SDK 与远程读写探测
 backend/app/repositories/      # 切片、向量、图谱和发布记录的读写
 backend/app/config.py         # YAML 默认值与凭据来源
