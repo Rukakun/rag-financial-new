@@ -40,7 +40,7 @@ def visible_documents(permissions: Permissions, user: Account, subjects: frozens
                       action: Action, kb_id: str) -> frozenset[str]:
     """先检查库，再应用文档规则。"""
     docs = permissions.ready_docs(kb_id)
-    if not docs:
+    if not permissions.library_exists(kb_id, has_docs=bool(docs)):
         raise ScopeDenied
     if user.role == "system_admin":
         return frozenset(docs)

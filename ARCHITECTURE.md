@@ -48,3 +48,5 @@ tests/unit/      # 离线运行顺序与状态测试
 Python 3.11 模块化单体。FastAPI 只处理请求、鉴权入口与响应。入库由单进程队列驱动，问答使用 LangGraph。权限计算独立于业务节点。配置、提示词、外部 SDK、数据库读写分开放置。Vue 3 页面负责组合，Pinia 管理跨页状态。
 
 本期不做多租户、自定义角色、资料分级外发审批、审核与版本、自动恢复、额外队列中间件或自动评测。完整范围见 [Demo PRD](docs/PRD_Demo.md)。
+
+????? `backend/app/pipelines/ingest/worker.py` ??????????????????? `backend/app/repositories/ingest_tasks.py` ????

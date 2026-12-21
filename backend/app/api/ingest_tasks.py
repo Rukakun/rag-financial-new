@@ -1,0 +1,101 @@
+"""管理者上传单文件、查询与取消加工任务。"""
+
+from pathlib import PureWindowsPath
+from typing import Annotated
+from uuid import uuid4
+
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
+from pymongo.errors import DuplicateKeyError
+
+from app.pipelines.ingest.upload_files import UploadTooLarge, original_path, save_original
+from app.repositories.ingest_tasks import ACTIVE, MAX_QUEUED, IngestTask, utc_now
+from .auth import Current
+from .contracts import ApiError, Identifier
+from .knowledge_bases import manage_library
+
+router = APIRouter()
+
+
+@router.post("/knowledge-bases/{kb_id}/documents", status_code=202)
+def upload_document(kb_id: Identifier, request: Request, response: Response, identity: Current,
+                    file: Annotated[UploadFile, File()], parser: Annotated[str, Form()] = "auto",
+                    company: Annotated[str, Form(max_length=128)] = "",
+                    year: Annotated[int | None, Form(ge=1, le=9999)] = None,
+                    document_type: Annotated[str, Form(max_length=128)] = ""):
+    app = request.app.state
+    with app.account_lock:
+        manage_library(request, identity, kb_id)
+    filename = PureWindowsPath(file.filename or "").name
+    if not filename or len(filename) > 255 or not filename.isprintable():
+        raise ApiError(422, "INVALID_INPUT", "文件名无效。")
+    if PureWindowsPath(filename).suffix.lower() != ".txt" or parser != "auto":
+        raise ApiError(422, "INVALID_INPUT", "此入口支持 UTF-8 TXT 与 auto 解析。")
+    task = IngestTask(task_id=uuid4().hex, document_id=uuid4().hex, knowledge_base_id=kb_id,
+                      filename=filename, status="PENDING", stage="queued", created_at=utc_now())
+    path = original_path(app.upload_root, task.task_id)
+    try:
+        digest = save_original(file.file, path)
+    except UploadTooLarge:
+        raise ApiError(413, "FILE_TOO_LARGE", "文件超过大小上限。") from None
+    options = {"parser": parser, "company": company, "year": year, "document_type": document_type}
+    row = None
+    try:
+        with app.account_lock:
+            user, scope = manage_library(request, identity, kb_id)
+            row = enqueue(app.ingest_tasks, task, digest, user.id, options)
+            if row and row["status"] == "COMPLETED" and row["document_id"] not in scope.document_ids[kb_id]:
+                raise ApiError(409, "INVALID_STATE", "当前无法提交该文件。")
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    if row:
+        path.unlink()
+        response.status_code = 200
+        task = IngestTask.model_validate(row)
+    app.ingest_wakeup.set()
+    return {"duplicate": row is not None, "document_id": task.document_id, "task_id": task.task_id}
+
+
+def enqueue(tasks, task, digest, actor, options):
+    """用 Mongo 唯一索引保证跨请求去重。"""
+    key = {"knowledge_base_id": task.knowledge_base_id, "active_digest": digest}
+    row = tasks.rows.find_one(key)
+    if row:
+        return row
+    if tasks.rows.count_documents({"status": {"$in": list(ACTIVE)}}) >= MAX_QUEUED:
+        raise ApiError(503, "QUEUE_FULL", "入库队列已满。")
+    try:
+        tasks.add(task, digest, actor, options)
+    except DuplicateKeyError:
+        return tasks.rows.find_one(key)
+    return None
+
+
+def visible_task(request, identity, task_id):
+    app = request.app.state
+    row = app.ingest_tasks.rows.find_one({"_id": task_id})
+    if not row:
+        raise ApiError(404, "NOT_FOUND", "资源不可用。")
+    kb = row["knowledge_base_id"]
+    _, scope = manage_library(request, identity, kb)
+    if row["status"] == "COMPLETED" and row["document_id"] not in scope.document_ids[kb]:
+        raise ApiError(404, "NOT_FOUND", "资源不可用。")
+    return row
+
+
+@router.get("/tasks/{task_id}")
+def get_task(task_id: Identifier, request: Request, identity: Current) -> IngestTask:
+    with request.app.state.account_lock:
+        return IngestTask.model_validate(visible_task(request, identity, task_id))
+
+
+@router.post("/tasks/{task_id}/cancel")
+def cancel_task(task_id: Identifier, request: Request, identity: Current) -> IngestTask:
+    with request.app.state.account_lock:
+        row = visible_task(request, identity, task_id)
+        if row["status"] == "CANCELLED":
+            return IngestTask.model_validate(row)
+        updated = request.app.state.ingest_tasks.finish(task_id, "CANCELLED")
+        if not updated:
+            raise ApiError(409, "INVALID_STATE", "任务已结束。")
+        return IngestTask.model_validate(updated)

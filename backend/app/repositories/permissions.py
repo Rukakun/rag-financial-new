@@ -39,6 +39,7 @@ class Permissions:
         self.users = db.rag_demo_users
         self.grants = db.rag_demo_knowledge_base_grants
         self.rules = db.rag_demo_document_permissions
+        self.libraries = db.rag_demo_knowledge_bases
         self.publications = db.rag_demo_txt_publications
 
     def active_subjects(self, user: Account) -> frozenset[Subject]:
@@ -57,6 +58,10 @@ class Permissions:
             if collection.count_documents({"_id": {"$in": ids}}) != len(ids):
                 return False
         return True
+
+    def library_exists(self, kb_id: str, *, has_docs: bool = False) -> bool:
+        row = self.libraries.find_one({"_id": kb_id}, {"deleting": 1})
+        return not row.get("deleting", False) if row else has_docs or bool(self.ready_docs(kb_id))
 
     def ready_docs(self, kb_id: str) -> tuple[str, ...]:
         """以 READY 发布记录获取当前演示库的文档 ID。"""

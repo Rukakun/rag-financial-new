@@ -24,6 +24,9 @@ class Document(BaseModel):
 class KnowledgeBase(BaseModel):
     id: str
     can_manage: bool
+    name: str = ""
+    description: str = ""
+    graph_enabled: bool = False
 
 
 class Chunk(BaseModel):
@@ -90,13 +93,19 @@ def _available_document(request: Request, identity: Identity, document_id: str, 
     return visible[0]
 
 
-@router.get("/knowledge-bases")
+@router.get("/knowledge-bases", response_model_exclude_unset=True)
 def list_libraries(request: Request, identity: Current) -> list[KnowledgeBase]:
     with request.app.state.account_lock:
         user = request.app.state.refresh_identity(identity)
         policy = request.app.state.permissions
         visible = []
-        for kb in sorted(policy.publications.distinct("knowledge_base_id", {"status": "READY"})):
+        libraries = list(policy.libraries.find().sort("created_at", -1))
+        known = {row["_id"] for row in libraries}
+        legacy = policy.publications.distinct("knowledge_base_id", {"status": "READY"})
+        libraries.extend({"_id": kb} for kb in sorted(set(legacy) - known))
+        for row in libraries:
+            kb = row["_id"]
+            metadata = {key: row[key] for key in ("name", "description", "graph_enabled") if key in row}
             try:
                 calculate_scope(policy, user, "read", (kb,))
             except ScopeDenied:
@@ -104,9 +113,9 @@ def list_libraries(request: Request, identity: Current) -> list[KnowledgeBase]:
             try:
                 calculate_scope(policy, user, "manage", (kb,))
             except ScopeDenied:
-                visible.append(KnowledgeBase(id=kb, can_manage=False))
+                visible.append(KnowledgeBase(id=kb, can_manage=False, **metadata))
             else:
-                visible.append(KnowledgeBase(id=kb, can_manage=True))
+                visible.append(KnowledgeBase(id=kb, can_manage=True, **metadata))
         return visible
 
 

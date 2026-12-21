@@ -21,7 +21,7 @@ from .state import IngestState, demo_state
 
 def run_ingest(
     state: IngestState, *, model: IngestModel | None = None,
-    publication: TxtPublication | None = None, relations: TxtRelations | None = None,
+    publication: TxtPublication | None = None, relations: TxtRelations | None = None, execute=None,
 ) -> IngestState:
     """依次执行十个节点并返回最终状态。"""
     if state.document_path is not None and (publication is None or model is None):
@@ -38,8 +38,8 @@ def run_ingest(
         NodeExtractRelations(model, relations),
         NodeVerifyAndPublish(publication, relations),
     )
-    for node in nodes:
-        state = node(state)
+    for position, node in enumerate(nodes):
+        state = execute(position, node, state) if execute else node(state)
     return state
 
 

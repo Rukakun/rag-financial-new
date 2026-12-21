@@ -27,7 +27,7 @@ def existing_document(permissions: Permissions, document_id: str, kb_id: str | N
 @router.get("/knowledge-bases/{kb_id}/grants")
 def get_grants(kb_id: Identifier, request: Request, admin: Admin) -> list[Grant]:
     permissions = request.app.state.permissions
-    if not permissions.ready_docs(kb_id):
+    if not permissions.library_exists(kb_id):
         raise ApiError(404, "NOT_FOUND", "资源不可用。")
     return permissions.read_grants(kb_id)
 
@@ -38,7 +38,7 @@ def replace_grants(kb_id: Identifier, grants: Annotated[list[Grant], Body(max_le
     permissions = request.app.state.permissions
     with request.app.state.account_lock:
         request.app.state.require_admin(admin)
-        if not permissions.ready_docs(kb_id):
+        if not permissions.library_exists(kb_id):
             raise ApiError(404, "NOT_FOUND", "资源不可用。")
         if not permissions.subjects_exist(grants):
             raise ApiError(422, "INVALID_INPUT", "存在未知或重复授权主体。")
