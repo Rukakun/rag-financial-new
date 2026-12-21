@@ -1,15 +1,23 @@
-"""核验模拟索引和关系来源并返回摘要。"""
+"""核验索引和关系来源并发布。"""
 
+from collections import Counter
 from dataclasses import replace
 
+from app.repositories.txt_publication import TxtPublication
+from app.repositories.txt_relations import TxtRelations
+
 from ..base import NodeBase
-from ..state import IngestState, Relation, SimulatedResult, demo_state
+from ..state import IngestState, PublishedResult, Relation, SimulatedResult, demo_state
 
 
 class NodeVerifyAndPublish(NodeBase):
-    """核验模拟索引和关系来源并返回摘要。"""
+    """核验索引和关系来源并发布。"""
 
     name = "j_verify_and_publish"
+
+    def __init__(self, publication: TxtPublication | None = None, relations: TxtRelations | None = None):
+        self.publication = publication
+        self.relations = relations
 
     def process(self, state: IngestState) -> IngestState:
         """确认至少登记一个切片，且每条关系的来源都已登记。"""
@@ -17,9 +25,35 @@ class NodeVerifyAndPublish(NodeBase):
         if not indexed_ids:
             raise ValueError("至少需要一个已登记的切片")
         if any(relation.chunk_id not in indexed_ids for relation in state.relations):
-            raise ValueError("关系来源未登记到模拟索引")
+            raise ValueError("关系来源未登记到索引")
+        if state.document_path is not None:
+            return self._publish_txt(state)
         result = SimulatedResult(len(indexed_ids), len(state.relations))
         return replace(state, simulated_result=result)
+
+
+    def _publish_txt(self, state: IngestState) -> IngestState:
+        """回查真实切片、向量和关系，最后写入 READY 记录。"""
+        if self.publication is None:
+            raise ValueError("需要配置真实入库发布")
+        if state.indexed_chunk_ids != tuple(chunk.chunk_id for chunk in state.chunks):
+            raise ValueError("索引范围与切片标识不一致")
+        originals = {block.paragraph: block.text for block in state.blocks}
+        for chunk in state.chunks:
+            offset = chunk.paragraph_offset
+            raw = originals[chunk.paragraph]
+            if offset is None or offset < 0 or raw[offset:offset + len(chunk.text)] != chunk.text:
+                raise ValueError("切片无法按原始位置回查")
+        self.publication.verify_indexes(state)
+        persisted = self.relations.read(state) if self.relations is not None else ()
+        if Counter(persisted) != Counter(state.relations):
+            raise ValueError("Neo4j 关系回读不一致")
+        result = PublishedResult(
+            len(state.indexed_chunk_ids), len(state.relations),
+            self.publication.index.collection_name(state.task_id),
+        )
+        self.publication.publish(state, result)
+        return replace(state, published_result=result)
 
 
 if __name__ == "__main__":

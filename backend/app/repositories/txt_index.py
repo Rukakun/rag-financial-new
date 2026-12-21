@@ -75,7 +75,6 @@ class TxtIndex:
                     {"id": ordinal, "chunk_id": embedding.chunk_id, "vector": list(embedding.values)}
                     for ordinal, embedding in enumerate(batch, start + 1)
                 ], timeout=timeout)
-        return None
 
     def drop_staging(self, state: IngestState) -> None:
         """清理当前任务的向量和切片，两边均尝试清理。"""

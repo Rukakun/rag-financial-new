@@ -1,6 +1,10 @@
-"""按 a 到 j 的顺序编排离线入库节点。"""
+"""按 A 到 J 的顺序编排入库节点。"""
 
 import logging
+
+from app.adapters.ingest_model import IngestModel
+from app.repositories.txt_publication import TxtPublication
+from app.repositories.txt_relations import TxtRelations
 
 from .nodes.a_validate_document import NodeValidateDocument
 from .nodes.b_parse_document import NodeParseDocument
@@ -15,10 +19,13 @@ from .nodes.j_verify_and_publish import NodeVerifyAndPublish
 from .state import IngestState, demo_state
 
 
-def run_ingest(state: IngestState) -> IngestState:
+def run_ingest(
+    state: IngestState, *, model: IngestModel | None = None,
+    publication: TxtPublication | None = None, relations: TxtRelations | None = None,
+) -> IngestState:
     """依次执行十个节点并返回最终状态。"""
-    if state.document_path is not None:
-        raise ValueError("真实 TXT 当前仅支持运行 A 节点")
+    if state.document_path is not None and (publication is None or model is None):
+        raise ValueError("真实 TXT 入库需要模型和发布配置")
     nodes = (
         NodeValidateDocument(),
         NodeParseDocument(),
@@ -26,10 +33,10 @@ def run_ingest(state: IngestState) -> IngestState:
         NodeDescribeFigures(),
         NodeSplitChunks(),
         NodeEnrichMetadata(),
-        NodeGenerateEmbeddings(),
-        NodeStoreIndexes(),
-        NodeExtractRelations(),
-        NodeVerifyAndPublish(),
+        NodeGenerateEmbeddings(model),
+        NodeStoreIndexes(publication.index if publication else None),
+        NodeExtractRelations(model, relations),
+        NodeVerifyAndPublish(publication, relations),
     )
     for node in nodes:
         state = node(state)

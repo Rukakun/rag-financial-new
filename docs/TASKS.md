@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P2-03 A 节点通过真实 TXT 校验。下一轮实现 B 节点的真实 TXT 解析。原文可用 `git show cf2b582:TASKS.md` 查看。
+**当前阶段**　P2-03 已完成 A～J 的真实 TXT 入库验收。下一张卡为 P2-04 的真实召回与引用。原文可用 `git show cf2b582:TASKS.md` 查看。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -65,7 +65,7 @@ Python 3.11 下锁定 LangGraph 1.3.5。离线运行通过 9 项测试和 15 个
 | P1-03 | 完成 | 五节点 LangGraph 问答骨架 | 三条路径、范围过滤和空范围测试通过，见上方实测记录 |
 | P2-01 | 完成 | [公开样本与标准答案](DEMO_SAMPLES.md)、基础配置、日志、Trace ID 和依赖探测 | [模型 API 实测](ACCEPTANCE.md#p2-01-依赖探测)，Neo4j 后续在 P2-02 验证 |
 | P2-02 | 完成 | 对已部署的远程 MongoDB、Milvus、Neo4j 分别验证读写 | [临时数据写入、回读、清理均通过](ACCEPTANCE.md#p2-02-远程数据库读写) |
-| P2-03 | 进行中 | TXT 校验、解析、切片、编码与索引，逐节点接真实适配器 | [A 节点实测](../backend/app/pipelines/ingest/README.md#a-节点校验本地-txt)，后续验证切片可回查原文 |
+| P2-03 | 完成 | 本机 TXT 从 A 校验到 J 发布，含 Dense 和可选关系抽取 | [公开年报与合成关系的远程实测](ACCEPTANCE.md#p2-03-真实-txt-入库) |
 | P2-04 | 待办 | 本地命令行完成一次真实召回、模型回答和引用 | DM-06、DM-09，有据及缺证据样本 |
 | P3-01 | 待办 | FastAPI 公共契约、账号初始化、登录、刷新、退出、密码与禁用 | DM-12，SP-01、12，PT-01、08 |
 | P3-02 | 待办 | 固定角色、组、库授权、文档限制、范围计算 | DM-13，PT-02～04 |

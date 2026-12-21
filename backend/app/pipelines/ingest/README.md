@@ -29,7 +29,7 @@ uv run --locked --offline pytest -q tests/unit/test_ingest_skeleton.py
 
 独立运行 e 节点会输出一个来源为第 1 段的切片 `demo-doc-1`。整条流程打印 a 到 j 的执行记录及 `SimulatedResult(indexed_chunk_count=2, relation_count=1, simulated=True)`。
 
-整条流程只在内存中处理虚构文本。索引和发布仅用来检查节点间的数据传递。
+上面的离线命令在内存中处理虚构文本，便于检查节点之间的数据传递。
 
 ## A 节点校验本地 TXT
 
@@ -39,4 +39,22 @@ uv run --locked --offline pytest -q tests/unit/test_ingest_skeleton.py
 uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.ingest.nodes.a_validate_document --file "$PWD/runtime/p2-01/icbc-2024-p13.txt"
 ```
 
-当前只接收 `.txt`，后缀大小写均可，编码为 UTF-8（可带 BOM），大小上限为 50 MiB。文件需包含非空且无 NUL 字符的正文。通过后设置 `validated`，并在 `validated_text` 保留解码后的正文供下一阶段解析。命令只输出校验结果。真实解析尚未接入，整条模拟流程只接受内存样例。
+当前只接收 `.txt`，后缀大小写均可，编码为 UTF-8（可带 BOM），大小上限为 50 MiB。文件需包含非空且无 NUL 字符的正文。通过后设置 `validated`，并在 `validated_text` 保留解码后的正文供下一阶段解析。命令只输出校验结果。下方真实入库命令会把校验通过的正文继续交给 B 节点。
+
+## 真实 TXT 入库
+
+在项目根目录运行。示例复用已部署的服务，沿用环境文件里的模型和数据库配置。
+
+```powershell
+uv run --locked --offline --directory backend python -X utf8 -m app.cli.ingest_txt `
+  --file "$PWD/runtime/p2-01/icbc-2024-p13.txt" `
+  --env-file "D:/ai_study/rag-knowledge/.env" `
+  --kb-id p203-acceptance --document-id icbc-2024-p13 --verify-only
+```
+
+`--verify-only` 会回读 READY 后撤销该记录，并清理本次数据。去掉这个参数会保留发布。同一知识库和文档 ID 只能有一份 READY 记录。若发布写入结果不确定，日志保留 Trace ID，暂存留待核对。
+
+- A～F 处理 UTF-8 TXT，按空白行分段，切片上限 1600 字符并优先保留整行。段落、TXT 行号和字符偏移用于回查原文。TXT 图注仍可检索，原图说明由后续 VLM 任务实现。
+- G～H 调用 Dense 编码，将正文与检索文本暂存到 MongoDB，将向量存入任务独有的 Milvus 集合。
+- I 默认跳过，指定 `--extract-relations` 时使用配置的语言模型并把可定位的关系暂存到 Neo4j。
+- J 回读切片、向量和可选的图谱关系，通过后才写入 READY。后续查询只应读取其权限范围内由 READY 指向的数据。

@@ -2,11 +2,11 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　离线入库和 [LangGraph 问答骨架](backend/app/pipelines/query/README.md)可运行。十个节点处理内存中的虚构年报，产出可复现的模拟发布摘要。Python 3.11 开发工具由根目录的 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock) 定义。环境初始化见 [README](README.md)。
+**当前阶段**　真实 TXT 入库、离线入库和 [LangGraph 问答骨架](backend/app/pipelines/query/README.md)可运行。十个节点处理内存中的虚构年报，产出可复现的模拟发布摘要。Python 3.11 开发工具由根目录的 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock) 定义。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
-当前可通过 A 节点独立校验本地 TXT。整条入库流程仍使用离线样例，运行命令见[入库流程](backend/app/pipelines/ingest/README.md)。
+本地 TXT 可经 A～J 发布。演示入口另提供离线样例，运行命令见[入库流程](backend/app/pipelines/ingest/README.md)。
 
 1. 管理员提交文件 → 校验与去重 → 单消费者加工 → 核验后发布。
 2. 用户选库提问 → 验证身份与范围 → 理解 → 增强 → 召回 → 融合与重排 → 有据回答和引用。
@@ -23,7 +23,8 @@ backend/app/pipelines/ingest/
 └── README.md    # 固定输入、预期输出、运行命令
 backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
 backend/app/cli/               # 本地依赖探测
-backend/app/adapters/          # 数据库 SDK 与远程读写探测
+backend/app/adapters/          # 模型接口、数据库 SDK 与远程读写探测
+backend/app/repositories/      # 切片、向量、图谱和发布记录的读写
 backend/app/config.py         # YAML 默认值与凭据来源
 backend/app/logging_setup.py  # 命令日志与 Trace ID
 configs/demo.yaml             # 可提交的探测默认值

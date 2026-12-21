@@ -44,15 +44,15 @@ class SearchText:
 
 @dataclass(frozen=True)
 class Embedding:
-    """与切片对应的占位向量。"""
+    """与切片对应的编码向量。"""
 
     chunk_id: str  # 对应的切片标识
-    values: tuple[float, ...]  # 由样例文本算出的确定性数值
+    values: tuple[float, ...]  # 模型编码或离线样例数值
 
 
 @dataclass(frozen=True)
 class Relation:
-    """带切片来源的模拟三元组。"""
+    """带切片来源的三元组。"""
 
     subject: str  # 主体
     predicate: str  # 关系
@@ -72,6 +72,15 @@ class SimulatedResult:
 
 
 @dataclass(frozen=True)
+class PublishedResult:
+    """真实索引核验通过后的发布摘要。"""
+
+    indexed_chunk_count: int  # 回读通过的切片数量
+    relation_count: int  # 回读通过的关系数量
+    vector_collection: str  # 已发布版本对应的向量集合
+
+
+@dataclass(frozen=True)
 class IngestState:
     """任务输入和各节点的输出，按流程顺序排列。"""
 
@@ -86,12 +95,13 @@ class IngestState:
     figure_descriptions: tuple[FigureDescription, ...] = ()  # d 模拟说明
     chunks: tuple[Chunk, ...] = ()  # e 切片及其来源
     search_texts: tuple[SearchText, ...] = ()  # f 增强后的检索文本
-    embeddings: tuple[Embedding, ...] = ()  # g 模拟向量
-    indexed_chunk_ids: tuple[str, ...] = ()  # h 模拟入索引的切片标识
-    relations: tuple[Relation, ...] = ()  # i 模拟关系及其证据
+    embeddings: tuple[Embedding, ...] = ()  # g 输出的向量
+    indexed_chunk_ids: tuple[str, ...] = ()  # h 暂存或模拟登记的切片标识
+    relations: tuple[Relation, ...] = ()  # i 关系及其证据
     simulated_result: SimulatedResult | None = None  # j 核验后的模拟摘要
     document_path: Path | None = None  # A 节点使用的本地 TXT 原件路径
     validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
+    published_result: PublishedResult | None = None  # J 节点确认的真实发布摘要
 
 
 def demo_state() -> IngestState:

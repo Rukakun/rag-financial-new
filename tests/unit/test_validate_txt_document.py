@@ -49,5 +49,5 @@ def test_validate_txt_rejects_oversize_content(tmp_path, monkeypatch):
 
 def test_offline_graph_does_not_process_a_real_file_as_a_sample(tmp_path):
     state = replace(demo_state(), document_path=tmp_path / "report.txt")
-    with pytest.raises(ValueError, match="仅支持运行 A 节点"):
+    with pytest.raises(ValueError, match="需要模型和发布配置"):
         run_ingest(state)

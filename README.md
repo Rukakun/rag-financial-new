@@ -59,7 +59,7 @@ uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_de
 
 LLM 和 Embedding 使用合成提示做 API 调用。数据库、MinerU、MinIO 和 MCP 当前检查 TCP 连通性，服务认证与读写在对应任务验证。退出码 0 表示各项探测均达到各自目标，1 表示至少一项未配置或未达到目标，2 表示配置文件无法加载。Neo4j 地址通过 `NEO4J_URI` 提供。
 
-首份真实样本、页码与标准答案见[样本记录](docs/DEMO_SAMPLES.md)。
+首份真实样本、页码与标准答案见[样本记录](docs/DEMO_SAMPLES.md)。真实 TXT 的 A～J 运行命令见[入库流程](backend/app/pipelines/ingest/README.md#真实-txt-入库)。
 
 远程数据库读写探测会写入合成数据并清理临时资源，从仓库根目录运行。
 
