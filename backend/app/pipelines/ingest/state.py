@@ -1,6 +1,7 @@
 """入库节点共享的状态契约和固定调试输入。"""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ class IngestState:
     task_id: str  # 任务标识，用于日志定位
     knowledge_base_id: str  # 目标知识库标识
     document_id: str  # 当前文档标识
-    filename: str  # 样例文件名
+    filename: str  # 文档显示名称
     sample_text: str  # 内存中的虚构年报文本
     validated: bool = False  # a 校验通过时置为真
     blocks: tuple[ContentBlock, ...] = ()  # b 解析得到的段落
@@ -82,6 +83,8 @@ class IngestState:
     indexed_chunk_ids: tuple[str, ...] = ()  # h 模拟入索引的切片标识
     relations: tuple[Relation, ...] = ()  # i 模拟关系及其证据
     simulated_result: SimulatedResult | None = None  # j 核验后的模拟摘要
+    document_path: Path | None = None  # A 节点使用的本地 TXT 原件路径
+    validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
 
 
 def demo_state() -> IngestState:

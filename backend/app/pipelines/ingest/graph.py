@@ -17,6 +17,8 @@ from .state import IngestState, demo_state
 
 def run_ingest(state: IngestState) -> IngestState:
     """依次执行十个节点并返回最终状态。"""
+    if state.document_path is not None:
+        raise ValueError("真实 TXT 当前仅支持运行 A 节点")
     nodes = (
         NodeValidateDocument(),
         NodeParseDocument(),
