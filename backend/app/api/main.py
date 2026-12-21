@@ -13,8 +13,9 @@ from pymongo.write_concern import WriteConcern
 
 from app.config import PROJECT_ROOT, load_config
 from app.repositories.accounts import Accounts
+from app.repositories.permissions import Permissions
 from app.security.session_service import PASSWORDS, Identity, InvalidCredentials, Sessions
-from . import auth, users
+from . import auth, groups, permissions, users
 from .contracts import ApiError, install_contracts
 
 
@@ -43,6 +44,7 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
     app.state.sessions = sessions
     app.state.origin = origin
     app.state.db = db
+    app.state.permissions = Permissions(db)
     app.state.account_lock = RLock()
 
     def require_admin(identity: Identity) -> None:
@@ -57,6 +59,8 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
     install_contracts(app)
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(users.router, prefix="/api/v1")
+    app.include_router(groups.router, prefix="/api/v1")
+    app.include_router(permissions.router, prefix="/api/v1")
 
     @app.get("/api/v1/health")
     def health(request: Request, response: Response):

@@ -12,3 +12,5 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 `GET /api/v1/health` 返回服务摘要。认证入口为 `/api/v1/auth/login`、`/refresh`、`/logout`、`/me` 和 `/password`（相对 `/api/v1/auth`）。访问 JWT 放在 `Authorization: Bearer ...`，浏览器通过 HttpOnly Cookie 发送刷新凭据。账号管理入口为 `/api/v1/users`。
 
 账号测试运行 `uv run --locked pytest -q tests/unit/test_auth_api.py`，用独立的内存 MongoDB 替身验证 HTTP 契约和凭据失效。
+
+系统管理员可维护 `/api/v1/groups`、`/api/v1/knowledge-bases/{kb_id}/grants` 和 `/api/v1/documents/{document_id}/permissions`。本阶段从 READY TXT 发布记录识别库和文档。文档 ID 跨库重复时，管理接口需显式传入 `kb_id`。范围计算见 `security/access_scope.py`。
