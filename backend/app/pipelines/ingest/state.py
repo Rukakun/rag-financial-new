@@ -29,6 +29,9 @@ class Chunk:
     chunk_id: str  # 在同一文档内稳定的切片标识
     paragraph: int  # 来源段落的位置
     text: str  # 清洗后的切片正文
+    start_line: int | None = None  # 原文起始行
+    end_line: int | None = None  # 原文结束行（含）
+    paragraph_offset: int | None = None  # 切片在原始段落内的字符偏移
 
 
 @dataclass(frozen=True)

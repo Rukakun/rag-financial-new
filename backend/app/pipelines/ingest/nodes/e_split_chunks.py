@@ -1,5 +1,6 @@
-"""把每个清洗后的样例段落转成一个切片。"""
+"""生成可定位的正文切片。"""
 
+from collections.abc import Iterator
 from dataclasses import replace
 
 from ..base import NodeBase
@@ -7,17 +8,49 @@ from ..state import Chunk, ContentBlock, IngestState, demo_state
 
 
 class NodeSplitChunks(NodeBase):
-    """把每个清洗后的样例段落转成一个切片。"""
+    """生成可定位的正文切片。"""
 
     name = "e_split_chunks"
 
     def process(self, state: IngestState) -> IngestState:
         """按文档和段落编号生成可回查的切片标识。"""
+        if state.document_path is not None:
+            originals = {block.paragraph: block for block in state.blocks}
+            chunks = tuple(
+                chunk
+                for block in state.cleaned_blocks
+                for chunk in self._split_txt(state.document_id, block, originals[block.paragraph])
+            )
+            return replace(state, chunks=chunks)
         chunks = tuple(
             Chunk(f"{state.document_id}-{block.paragraph}", block.paragraph, block.text)
             for block in state.cleaned_blocks
         )
         return replace(state, chunks=chunks)
+
+
+    @staticmethod
+    def _split_txt(document_id: str, block: ContentBlock, original: ContentBlock) -> Iterator[Chunk]:
+        """优先整行切分，原始段落与字符偏移共同定位切片。"""
+        limit = 1600
+        offset = len(original.text) - len(original.text.lstrip())
+        if original.start_line is None or original.text[offset:offset + len(block.text)] != block.text:
+            raise ValueError("切片无法对应原始段落")
+        start, line, part = 0, original.start_line, 1
+        while start < len(block.text):
+            end = min(start + limit, len(block.text))
+            if end < len(block.text):
+                boundary = block.text.rfind("\n", start + limit // 2, end)
+                if boundary >= 0:
+                    end = boundary + 1
+            text = block.text[start:end]
+            breaks = text.count("\n")
+            end_line = line + breaks - int(text.endswith("\n"))
+            yield Chunk(
+                f"{document_id}-{block.paragraph}-{part}",
+                block.paragraph, text, line, end_line, offset + start,
+            )
+            start, line, part = end, line + breaks, part + 1
 
 
 if __name__ == "__main__":
