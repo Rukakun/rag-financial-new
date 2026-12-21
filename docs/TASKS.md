@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P4-01 已接入知识库维护与 TXT 上传队列。P4-02 已接入多格式解析与原文定位。P4-03 已接入图表说明与授权原图回查。P4-04 已验证 BGE-M3 和 Milvus 三路索引。P4-05 已验证限定章节的图谱抽取。P4-06 已验证删除重试及在途停写。原文可用 `git show cf2b582:TASKS.md` 查看。
+**当前阶段**　P4 六张卡已完成。真实服务记录见 [P4 验收](ACCEPTANCE.md#p4-01-上传队列)。下一张卡为 P5-01 查询理解、改写和 HyDE。原文可用 `git show cf2b582:TASKS.md` 查看。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 

@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, computed_field, field_validator
 from pymongo import ReturnDocument
 
 ACTIVE = ("PENDING", "PROCESSING")
@@ -22,6 +22,24 @@ class IngestTask(BaseModel):
     error_code: str | None = None  # 安全错误码
     warnings: list[str] = []  # 可降级加工告警
     created_at: datetime  # 提交时间
+    started_at: datetime | None = None  # 消费者领取时间
+    finished_at: datetime | None = None  # 进入终态的时间
+
+    @field_validator("created_at", "started_at", "finished_at")
+    @classmethod
+    def normalize_utc(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+
+    @computed_field
+    @property
+    def elapsed_ms(self) -> int | None:
+        """以领取时刻起算加工耗时，排队期间为空。"""
+        if self.started_at is None:
+            return None
+        end = self.finished_at or utc_now()
+        return max(0, int((end - self.started_at).total_seconds() * 1000))
 
 
 class IngestTasks:
@@ -42,18 +60,18 @@ class IngestTasks:
 
     def claim(self):
         return self.rows.find_one_and_update(
-            {"status": "PENDING"}, {"$set": {"status": "PROCESSING"}},
+            {"status": "PENDING"}, {"$set": {"status": "PROCESSING", "started_at": utc_now()}},
             sort=[("created_at", 1)], return_document=ReturnDocument.AFTER,
         )
 
     def add(self, task: IngestTask, digest: str, actor: str, options: dict):
         self.rows.insert_one({
-            "_id": task.task_id, **task.model_dump(), "active_digest": digest,
+            "_id": task.task_id, **task.model_dump(exclude={"elapsed_ms"}), "active_digest": digest,
             "submitted_by": actor, "options": options,
         })
 
     def finish(self, task_id: str, status: str, **details):
-        update = {"$set": {"status": status, **details}}
+        update = {"$set": {"status": status, "finished_at": utc_now(), **details}}
         if status != "COMPLETED":
             update["$unset"] = {"active_digest": ""}
             update["$set"]["cleanup_needed"] = True

@@ -104,6 +104,8 @@
 
 通过 FastAPI 测试客户端调用真实 MongoDB、Milvus 和嵌入 API。公开年报 TXT 上传返回 202，同内容重传返回 200 且复用任务 ID。任务进入 COMPLETED，切片可回读。上传 Trace ID 为 `f66d027a41a149e98f80728f821ddba6`，临时数据已清理。
 
+真实 MongoDB 下重建 API 进程生命周期，遗留待办变为 `FAILED / INTERRUPTED`。无效 UTF-8 进入失败终态，重传公开年报获得新任务且只发布一份。查询 Trace ID 分别为 `ad878d3407224a55b3e2744c64252abc`、`ffdce7c6c2bc4483a1e964ef67715c24`、`a36867258b014841bc15ed11004fa92c`。
+
 ## P4-02 多格式解析
 
 真实远程服务下，Markdown 保留章节 `Performance`，PyMuPDF 与 MinerU API 均保留 PDF 物理页 1。三个文件均发布成功并回读切片。对应上传 Trace ID 为 `208b059fb62e44b48c5100f794600482`、`6099b095969946eab19386ebe0743628`、`812ed3c8a4c0488fa3751028471afa0d`。临时数据已清理。

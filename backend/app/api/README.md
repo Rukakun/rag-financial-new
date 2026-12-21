@@ -26,7 +26,7 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 
 ## 上传与加工
 
-知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown 和 PDF。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
+知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown 和 PDF。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。任务响应含提交、领取、结束时间和加工耗时。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
 
 PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。优先使用 MinerU 结果中的图片，普通 PDF 可处理符合尺寸条件的嵌入图片。默认每份最多五张，可用 `INGEST_MAX_FIGURES` 调整，使用 `VL_MODEL` 生成检索说明。已发布的上传原件和 PNG 按文档权限通过 `/file` 与 `/assets/{asset_id}` 回查。图表说明失败记录告警，原有正文继续加工。
 
