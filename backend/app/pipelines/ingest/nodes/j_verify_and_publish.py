@@ -10,6 +10,10 @@ from ..base import NodeBase
 from ..state import IngestState, PublishedResult, Relation, SimulatedResult, demo_state
 
 
+class GraphVerificationFailed(ValueError):
+    """图谱回读失败，主索引可独立发布。"""
+
+
 class NodeVerifyAndPublish(NodeBase):
     """核验索引和关系来源并发布。"""
 
@@ -46,9 +50,12 @@ class NodeVerifyAndPublish(NodeBase):
             if offset is None or offset < 0 or raw[offset:offset + len(chunk.text)] != chunk.text:
                 raise ValueError("切片无法按原始位置回查")
         self.publication.verify_indexes(state)
-        persisted = self.relations.read(state) if self.relations is not None else ()
+        try:
+            persisted = self.relations.read(state) if self.relations is not None and state.graph_ready else ()
+        except Exception as error:
+            raise GraphVerificationFailed("Neo4j 无法回读") from error
         if Counter(persisted) != Counter(state.relations):
-            raise ValueError("Neo4j 关系回读不一致")
+            raise GraphVerificationFailed("Neo4j 关系回读不一致")
         result = PublishedResult(
             len(state.indexed_chunk_ids), len(state.relations),
             self.publication.index.collection_name(state.task_id),

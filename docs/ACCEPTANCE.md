@@ -114,4 +114,8 @@
 
 ## P4-04 三路索引
 
-使用本机实际 BGE-M3 权重和远程 MongoDB、Milvus 上传公开年报 TXT。发布前分别查询 Dense、Sparse、BM25 并回查相同任务的切片键与 Dense 数值。任务完成并回读已发布切片，上传 Trace ID 为 `903234302e6d45a8b478f9c9fa097589`。
+使用本机实际 BGE-M3 权重和远程 MongoDB、Milvus 上传公开年报 TXT。发布前分别查询 Dense、Sparse、BM25 并回查相同任务的切片键与 Dense 数值。任务完成并回读已发布切片，上传 Trace ID 为 `903234302e6d45a8b478f9c9fa097589`，授权问答请求 Trace ID 为 `7ce7850efbd941689a3908fb931ff3b8`。
+
+## P4-05 图谱抽取范围
+
+含两个不同章节的合成 Markdown 在真实模型、MongoDB、Milvus、Neo4j 下发布。指定 `Selected` 章节后只回读到该章节的一条带原文摘录的关系，排除章节未进入关系证据。上传 Trace ID 为 `bb43845a63f142669b598261f4b0fc40`。临时关系和索引已清理。

@@ -72,7 +72,7 @@ class TxtPublication:
             "index_kind": "bge_m3" if state.embedding_model_id else "legacy_dense",
             "embedding_dimensions": len(state.embeddings[0].values),
             "chunk_count": result.indexed_chunk_count, "relation_count": result.relation_count,
-            "warnings": list(state.warnings),
+            "warnings": list(state.warnings), "graph_ready": state.graph_ready,
         }
         try:
             with self.index.mongo() as db:

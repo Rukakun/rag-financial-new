@@ -79,6 +79,8 @@ class Relation:
     chunk_id: str  # 提供证据的切片标识
     quote: str | None = None  # 原文中的逐字摘录
     year: int | None = None  # 摘录明确给出的报告年份
+    page: int | None = None  # 证据所在物理页
+    section: str | None = None  # 证据所属章节
 
 
 @dataclass(frozen=True)
@@ -122,6 +124,9 @@ class IngestState:
     validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
     capture_figures: Callable[[], tuple[tuple[FigureDescription, ...], tuple[str, ...]]] | None = None  # 原图和说明
     warnings: tuple[str, ...] = ()  # 可降级加工告警
+    graph_ready: bool = False  # 图谱已完成抽取与写入
+    choose_graph_chunks: Callable[[tuple[Chunk, ...]], tuple[Chunk, ...]] | None = None  # 图谱抽取范围
+    require_graph_access: Callable[[], None] | None = None  # 图谱外部调用前复核
     embedding_model_id: str | None = None  # BGE-M3 权重和词表版本
     parser: str = "auto"  # 上传选择的解析器
     mineru_root: Path | None = None  # 离线清单根目录

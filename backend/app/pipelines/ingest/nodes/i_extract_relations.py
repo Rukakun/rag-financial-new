@@ -25,9 +25,15 @@ class NodeExtractRelations(NodeBase):
         if state.document_path is not None:
             if self.repository is None:
                 return replace(state, relations=())
-            relations = self._extract(state.chunks)
+            select = state.choose_graph_chunks
+            chunks = select(state.chunks) if select else tuple(chunk for chunk in state.chunks if chunk.text)
+            if not chunks:
+                return replace(state, warnings=(*state.warnings, "GRAPH_SCOPE_EMPTY"))
+            relations = self._extract(chunks, state.require_graph_access)
+            if state.require_graph_access:
+                state.require_graph_access()
             self.repository.stage(state, relations)
-            return replace(state, relations=relations)
+            return replace(state, relations=relations, graph_ready=True)
         relations = tuple(
             Relation("青禾银行", "发行", "绿色债券", chunk.chunk_id)
             for chunk in state.chunks
@@ -36,13 +42,15 @@ class NodeExtractRelations(NodeBase):
         return replace(state, relations=relations)
 
 
-    def _extract(self, chunks: tuple[Chunk, ...]) -> tuple[Relation, ...]:
+    def _extract(self, chunks: tuple[Chunk, ...], require_access=None) -> tuple[Relation, ...]:
         """逐片抽取，整份文档全部验证后才写入图谱。"""
         if self.model is None:
             raise ValueError("启用关系抽取需要模型配置")
         prompt = (PROJECT_ROOT / "prompts/ingest/extract_relations.txt").read_text(encoding="utf-8")
         relations = []
         for chunk in chunks:
+            if require_access:
+                require_access()
             payload = self.model.request("chat/completions", "LLM_DEFAULT_MODEL", {
                 "messages": [{"role": "system", "content": prompt},
                              {"role": "user", "content": chunk.text}],
@@ -71,7 +79,7 @@ class NodeExtractRelations(NodeBase):
         year = row.get("year")
         if year is not None and (type(year) is not int or not 1900 <= year <= 2200 or str(year) not in quote):
             raise ValueError("关系年份无法在摘录回查")
-        return Relation(subject, predicate, object_name, chunk.chunk_id, quote, year)
+        return Relation(subject, predicate, object_name, chunk.chunk_id, quote, year, chunk.page, chunk.section)
 
 
 if __name__ == "__main__":

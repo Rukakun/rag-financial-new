@@ -45,7 +45,7 @@ class TxtRelations:
                                             document_id: $document_id, name: row.object_name})
                 CREATE (s)-[:RAG_DEMO_TXT_FACT {
                     task_id: $task_id, knowledge_base_id: $knowledge_base_id, document_id: $document_id,
-                    predicate: row.predicate, chunk_id: row.chunk_id, quote: row.quote, year: row.year
+                    predicate: row.predicate, chunk_id: row.chunk_id, quote: row.quote, year: row.year, page: row.page, section: row.section
                 }]->(o)
             """, rows=[asdict(row) for row in relations[start:start + 128]], **scope)
 
@@ -56,7 +56,7 @@ class TxtRelations:
             WHERE r.task_id = $task_id AND r.knowledge_base_id = $knowledge_base_id
                   AND r.document_id = $document_id
             RETURN s.name AS subject, r.predicate AS predicate, o.name AS object_name,
-                   r.chunk_id AS chunk_id, r.quote AS quote, r.year AS year
+                   r.chunk_id AS chunk_id, r.quote AS quote, r.year AS year, r.page AS page, r.section AS section
         """, **TxtIndex.scope(state))
         return tuple(Relation(**row) for row in rows)
 

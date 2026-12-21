@@ -44,7 +44,7 @@ def test_j_does_not_publish_when_verification_fails(failure):
         demo_state(), document_path=Path("report.txt"),
         blocks=(ContentBlock(1, "年报", 1, 1),),
         chunks=(Chunk("c1", 1, "年报", 1, 1, 1 if failure == "source" else 0),),
-        indexed_chunk_ids=("c1",),
+        indexed_chunk_ids=("c1",), graph_ready=failure == "relations",
     )
     if failure == "index":
         publication.verify_indexes.side_effect = ValueError("索引回读失败")

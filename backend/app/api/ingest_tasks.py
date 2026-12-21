@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from pymongo.errors import DuplicateKeyError
 
+from app.pipelines.ingest.graph_selection import parse_selection
 from app.pipelines.ingest.upload_files import UploadTooLarge, original_path, save_original
 from app.repositories.ingest_tasks import ACTIVE, MAX_QUEUED, IngestTask, utc_now
 from .auth import Current
@@ -21,7 +22,10 @@ def upload_document(kb_id: Identifier, request: Request, response: Response, ide
                     file: Annotated[UploadFile, File()], parser: Annotated[str, Form()] = "auto",
                     company: Annotated[str, Form(max_length=128)] = "",
                     year: Annotated[int | None, Form(ge=1, le=9999)] = None,
-                    document_type: Annotated[str, Form(max_length=128)] = ""):
+                    document_type: Annotated[str, Form(max_length=128)] = "",
+                    graph_scope: Annotated[str, Form(max_length=16)] = "off",
+                    graph_sections: Annotated[str, Form(max_length=4096)] = "",
+                    graph_pages: Annotated[str, Form(max_length=1024)] = ""):
     app = request.app.state
     with app.account_lock:
         manage_library(request, identity, kb_id)
@@ -32,6 +36,10 @@ def upload_document(kb_id: Identifier, request: Request, response: Response, ide
     allowed = {"auto", "pymupdf", "mineru", "mineru_api"} if suffix == ".pdf" else {"auto"}
     if suffix not in {".txt", ".md", ".markdown", ".pdf"} or parser not in allowed:
         raise ApiError(422, "INVALID_INPUT", "文件类型或解析器无效。")
+    try:
+        selection = parse_selection(graph_scope, graph_sections, graph_pages, is_pdf=suffix == ".pdf")
+    except ValueError:
+        raise ApiError(422, "INVALID_INPUT", "图谱抽取范围无效。") from None
     task = IngestTask(task_id=uuid4().hex, document_id=uuid4().hex, knowledge_base_id=kb_id,
                       filename=filename, status="PENDING", stage="queued", created_at=utc_now())
     path = original_path(app.upload_root, task.task_id, filename)
@@ -39,11 +47,14 @@ def upload_document(kb_id: Identifier, request: Request, response: Response, ide
         digest = save_original(file.file, path)
     except UploadTooLarge:
         raise ApiError(413, "FILE_TOO_LARGE", "文件超过大小上限。") from None
-    options = {"parser": parser, "company": company, "year": year, "document_type": document_type}
+    options = {"parser": parser, "company": company, "year": year, "document_type": document_type,
+               "graph_scope": graph_scope, "graph_sections": graph_sections, "graph_pages": graph_pages}
     row = None
     try:
         with app.account_lock:
             user, scope = manage_library(request, identity, kb_id)
+            if selection and not app.permissions.libraries.find_one({"_id": kb_id, "graph_enabled": True}):
+                raise ApiError(422, "INVALID_INPUT", "该库未启用图谱。")
             row = enqueue(app.ingest_tasks, task, digest, user.id, options)
             if row and row["status"] == "COMPLETED" and row["document_id"] not in scope.document_ids[kb_id]:
                 raise ApiError(409, "INVALID_STATE", "当前无法提交该文件。")

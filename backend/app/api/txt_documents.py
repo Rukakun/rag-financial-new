@@ -20,6 +20,7 @@ class Document(BaseModel):
     chunk_count: int
     status: str
     warnings: list[str] = []
+    graph_ready: bool = False
 
 
 class KnowledgeBase(BaseModel):
