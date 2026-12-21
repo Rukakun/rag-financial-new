@@ -17,16 +17,15 @@
 
 ## 运行
 
-用 Python 3.11，在项目根目录打开 PowerShell 后执行。
+按[本地开发说明](../../../../README.md#本地开发)同步环境后，在项目根目录执行。
 
 ```powershell
-Set-Location backend
-python -m app.pipelines.ingest.nodes.e_split_chunks
-python -m app.pipelines.ingest.graph
-python -m unittest discover -s ../tests/unit -p 'test_ingest_skeleton.py' -v
+uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.ingest.nodes.e_split_chunks
+uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.ingest.graph
+uv run --locked --offline pytest -q tests/unit/test_ingest_skeleton.py
 ```
 
-如果默认的 `python` 不是 3.11，本机可以用 `& 'D:\env\python3.11\python.exe'` 替换。每个节点模块自带固定输入，替换上面的模块名即可单独运行。
+每个节点模块自带固定输入，替换上面的模块名即可单独运行。也可在 `backend/` 下直接用 Python 3.11 执行 `python -m app.pipelines.ingest.graph`。
 
 独立运行 e 节点会输出一个来源为第 1 段的切片 `demo-doc-1`。整条流程打印 a 到 j 的执行记录及 `SimulatedResult(indexed_chunk_count=2, relation_count=1, simulated=True)`。
 

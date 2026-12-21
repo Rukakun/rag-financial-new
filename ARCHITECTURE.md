@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　离线入库骨架可运行。十个节点处理内存中的虚构年报，产出可复现的模拟发布摘要。项目导航见 [README](README.md)。
+**当前阶段**　离线入库骨架可运行。十个节点处理内存中的虚构年报，产出可复现的模拟发布摘要。Python 3.11 开发工具由根目录的 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock) 定义。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
@@ -22,7 +22,7 @@ backend/app/pipelines/ingest/
 tests/unit/      # 离线运行顺序与状态测试
 ```
 
-在 `backend/` 下运行 `python -m app.pipelines.ingest.graph`。单节点命令和预期结果见[入库流程](backend/app/pipelines/ingest/README.md)。
+从项目根目录用 `uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.ingest.graph` 运行整条流程。单节点命令和预期结果见[入库流程](backend/app/pipelines/ingest/README.md)。
 
 ## 状态由谁负责
 

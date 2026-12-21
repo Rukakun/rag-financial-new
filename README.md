@@ -37,4 +37,14 @@ git diff HEAD
 
 ## 本地开发
 
-本机可用 `D:\env\python3.11\python.exe`（3.11.18）。目前只需标准库。后续阶段再核实 uv、Node、Compose、数据服务和模型凭据。请把演示原件放在 `data/` 或 `tests/fixtures/local/`，密钥放入被忽略的 `.env`。
+项目使用 Python 3.11。按[官方指南](https://docs.astral.sh/uv/getting-started/installation/)安装 uv 后，在项目根目录执行。第一次同步需要下载依赖，后续检查可离线运行。
+
+```powershell
+uv sync --locked
+uv run --locked --offline pytest -q
+uv run --locked --offline ruff check backend tests
+```
+
+uv 根据 `.python-version` 选择 Python，并按 `uv.lock` 同步项目的 `.venv`。本机可用 `uv sync --locked --python 'D:\env\python3.11\python.exe'` 指定已安装的 Python 3.11.18。IDE 的 Python 解释器可选择 `.venv/Scripts/python.exe`。
+
+命令行冒烟见[入库流程](backend/app/pipelines/ingest/README.md)。请把演示原件放在 `data/` 或 `tests/fixtures/local/`，密钥放入被忽略的 `.env`。
