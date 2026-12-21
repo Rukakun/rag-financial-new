@@ -1,4 +1,4 @@
-"""清理样例段落首尾的空白。"""
+"""清理段落首尾空白，保留财务原文。"""
 
 from dataclasses import replace
 
@@ -7,12 +7,16 @@ from ..state import ContentBlock, IngestState, demo_state
 
 
 class NodeCleanContent(NodeBase):
-    """清理样例段落首尾的空白。"""
+    """清理段落首尾空白，保留财务原文。"""
 
     name = "c_clean_content"
 
     def process(self, state: IngestState) -> IngestState:
         """保留段落位置和正文中的数字、符号及单位。"""
+        if state.document_path is not None and any(
+            block.start_line is None or block.end_line is None for block in state.blocks
+        ):
+            raise ValueError("TXT 清洗需要完整的原文行范围")
         cleaned_blocks = tuple(
             replace(block, text=block.text.strip()) for block in state.blocks
         )
