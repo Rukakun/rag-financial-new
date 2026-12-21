@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from app.adapters.ingest_model import IngestModel
@@ -43,20 +44,29 @@ def build_answer(question: str, evidence: tuple[TxtEvidence, ...], matches: list
     return TxtAnswer("\n\n".join(lines) or NO_EVIDENCE, tuple(citations))
 
 
-def answer_txt(question: str, scope: dict[str, frozenset[str] | None],
-               model: IngestModel, search: TxtSearch) -> TxtAnswer:
+def answer_txt(question: str, scope: Mapping[str, frozenset[str] | None],
+               model: IngestModel, search: TxtSearch, *,
+               require_access: Callable[[], None] | None = None) -> TxtAnswer:
     """在给定范围召回证据后请求模型选择原文。"""
     if not any(docs is None or docs for docs in scope.values()):
         return TxtAnswer(NO_EVIDENCE)
+    if require_access is not None:
+        require_access()
     [vector] = model.embed([question])
-    evidence = search.search(scope, vector)
+    evidence = search.search(scope, vector, require_access=require_access)
     if not evidence:
         return TxtAnswer(NO_EVIDENCE)
+    for item in evidence:
+        docs = scope.get(item.knowledge_base_id, frozenset())
+        if docs is not None and item.document_id not in docs:
+            raise ValueError("召回结果超出访问范围")
     prompt = (PROJECT_ROOT / "prompts/query/select_txt_evidence.txt").read_text(encoding="utf-8")
     sources = [
         {"source": n, "lines": {i: line for i, line in enumerate(item.text.splitlines(), 1)}}
         for n, item in enumerate(evidence, 1)
     ]
+    if require_access is not None:
+        require_access()
     response = model.request("chat/completions", "LLM_DEFAULT_MODEL", {
         "messages": [
             {"role": "system", "content": prompt},

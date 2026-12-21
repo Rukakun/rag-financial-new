@@ -16,7 +16,8 @@ uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.qu
 uv run --locked --offline pytest -q tests/unit/test_query_skeleton.py
 ```
 
-单节点预期输出一条属于 `demo-doc` 的样例证据。流程命令依次打印三条路径的节点产物。所有正文来自模块内的虚构样例。范围由调用方用文档标识预设，真实权限校验安排在 P3。
+单节点预期输出一条属于 `demo-doc` 的样例证据。流程命令依次打印三条路径的节点产物。所有正文来自模块内的虚构样例。范围由调用方用文档标识预设。
+
 ## 真实 TXT 问答
 
 先用入库命令发布文档，再在项目根目录运行以下命令。
@@ -26,3 +27,5 @@ uv run --locked --directory backend python -X utf8 -m app.cli.query_txt --env-fi
 ```
 
 `repositories/txt_search.py` 只搜索选定库的 READY 发布索引，核对任务、文档及切片键后回读正文。`txt_answer.py` 让模型选择原文行范围，由服务端重建摘录和编号，并校验摘录是否包含问题要求的年份。结果定位到 TXT 切片及其行范围。此命令供本机操作者验收。
+
+多账号通过[受保护 API](../../api/README.md)运行相同的真实 TXT 问答。后端根据当前账号、组及文档限制计算范围，复核通过后才召回、送模型和返回引用。

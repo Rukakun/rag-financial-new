@@ -67,8 +67,11 @@ def list_users(
 @router.post("", status_code=201)
 def create_user(payload: CreateUser, request: Request, admin: Admin) -> UserSummary:
     accounts = request.app.state.accounts
+    password_hash = PASSWORDS.hash(payload.password)
     try:
-        user = accounts.create(payload.username.casefold(), PASSWORDS.hash(payload.password), payload.role)
+        with request.app.state.account_lock:
+            request.app.state.require_admin(admin)
+            user = accounts.create(payload.username.casefold(), password_hash, payload.role)
     except DuplicateKeyError:
         raise ApiError(409, "INVALID_STATE", "登录名已存在。") from None
     return summary(user)
@@ -99,5 +102,7 @@ def update_user(user_id: Identifier, payload: UpdateUser, request: Request, admi
 
 @router.put("/{user_id}/password", status_code=204)
 def reset_password(user_id: Identifier, payload: ResetPassword, request: Request, admin: Admin) -> None:
-    if not request.app.state.sessions.update_password(require_user(request, user_id), payload.new_password):
-        raise ApiError(409, "INVALID_STATE", "账号已变更，请重新读取。")
+    with request.app.state.account_lock:
+        request.app.state.require_admin(admin)
+        if not request.app.state.sessions.update_password(require_user(request, user_id), payload.new_password):
+            raise ApiError(409, "INVALID_STATE", "账号已变更，请重新读取。")

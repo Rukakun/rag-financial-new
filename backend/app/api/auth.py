@@ -51,7 +51,9 @@ def current_identity(request: Request, credentials: Annotated[
     """从请求验证实时身份和会话。"""
     if not credentials:
         raise InvalidCredentials
-    return request.app.state.sessions.authenticate(credentials.credentials)
+    identity = request.app.state.sessions.authenticate(credentials.credentials)
+    request.state.actor_id = identity.user.id
+    return identity
 
 
 def current_admin(identity: Annotated[Identity, Depends(current_identity)]) -> Identity:
@@ -73,6 +75,7 @@ def require_origin(request: Request) -> None:
 
 def login_result(request: Request, response: Response, identity: Identity, refresh: str) -> LoginResult:
     """写入 HttpOnly 刷新 Cookie 并返回访问凭据。"""
+    request.state.actor_id = identity.user.id
     response.headers["Cache-Control"] = "no-store"
     response.set_cookie(
         COOKIE, refresh, max_age=int(LIFETIME.total_seconds()), path=COOKIE_PATH,

@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　真实 TXT 入库和[本地真实问答](backend/app/pipelines/query/README.md)可运行，另提供离线入库和 LangGraph 问答骨架。Python 3.11 开发工具由根目录的 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock) 定义。环境初始化见 [README](README.md)。
+**当前阶段**　真实 TXT 入库和问答可运行。多账号通过[本机 API](backend/app/api/README.md)读取 TXT、提问和管理授权，另提供离线入库与 LangGraph 问答骨架。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
@@ -24,7 +24,7 @@ backend/app/pipelines/ingest/
 backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
 backend/app/cli/               # 本地依赖探测
 backend/app/api/               # API 契约、身份路由与账号管理
-backend/app/security/          # 凭据签发和服务端会话核验
+backend/app/security/          # 凭据签发、实时会话核验和访问范围
 backend/app/adapters/          # 模型接口、数据库 SDK 与远程读写探测
 backend/app/repositories/      # 切片、向量、图谱和发布记录的读写
 backend/app/config.py         # YAML 默认值与凭据来源

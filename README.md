@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2
 
-本地多账号演示，演示资料限公开金融文档。当前可用虚构年报演示入库和三条问答路径。运行命令见[入库流程](backend/app/pipelines/ingest/README.md)和[问答流程](backend/app/pipelines/query/README.md)。
+本地多账号演示，演示资料限公开金融文档。当前支持真实 TXT 入库、带引用的问答和按账号授权读取。运行命令见[入库流程](backend/app/pipelines/ingest/README.md)、[问答流程](backend/app/pipelines/query/README.md)和[本机 API](backend/app/api/README.md)。
 
 ## 从这里开始
 

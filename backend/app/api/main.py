@@ -11,16 +11,19 @@ from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 from pymongo.write_concern import WriteConcern
 
+from app.adapters.ingest_model import IngestModel
 from app.config import PROJECT_ROOT, load_config
-from app.repositories.accounts import Accounts
+from app.repositories.accounts import Account, Accounts
 from app.repositories.permissions import Permissions
+from app.repositories.txt_index import TxtIndex
+from app.repositories.txt_search import TxtSearch
 from app.security.session_service import PASSWORDS, Identity, InvalidCredentials, Sessions
-from . import auth, groups, permissions, users
+from . import audit, auth, groups, permissions, txt_documents, txt_query, users
 from .contracts import ApiError, install_contracts
 
 
 def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | None = None,
-               close_db=None) -> FastAPI:
+               close_db=None, txt_services: tuple[IngestModel, TxtSearch] | None = None) -> FastAPI:
     """组合配置、依赖与路由，启动时确保至少一位可用管理员。"""
     url = urlsplit(origin)
     if (url.scheme not in {"http", "https"} or not url.hostname or url.path or url.username
@@ -46,32 +49,46 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
     app.state.db = db
     app.state.permissions = Permissions(db)
     app.state.account_lock = RLock()
+    app.state.txt_services = txt_services
+    install_identity_checks(app, accounts)
+    install_routes(app)
+    return app
 
-    def require_admin(identity: Identity) -> None:
-        """写入前复核正在操作的管理员。"""
+
+def install_identity_checks(app: FastAPI, accounts: Accounts) -> None:
+    """供业务入口在读写及模型调用前复核身份。"""
+    def refresh_identity(identity: Identity) -> Account:
+        """读取当前账号和单次会话状态。"""
         user = accounts.find(_id=identity.user.id, enabled=True)
         if not user or not accounts.active_session(identity.session_id, user):
             raise InvalidCredentials
+        return user
+
+    def require_admin(identity: Identity) -> None:
+        """写入前复核正在操作的管理员。"""
+        user = refresh_identity(identity)
         if user.role != "system_admin":
             raise ApiError(403, "FORBIDDEN", "需要系统管理员权限。")
 
+    app.state.refresh_identity = refresh_identity
     app.state.require_admin = require_admin
+
+
+def install_routes(app: FastAPI) -> None:
+    """注册身份、授权管理和受保护的 TXT 入口。"""
     install_contracts(app)
-    app.include_router(auth.router, prefix="/api/v1")
-    app.include_router(users.router, prefix="/api/v1")
-    app.include_router(groups.router, prefix="/api/v1")
-    app.include_router(permissions.router, prefix="/api/v1")
+    audit.install_audit(app)
+    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query):
+        app.include_router(module.router, prefix="/api/v1")
 
     @app.get("/api/v1/health")
     def health(request: Request, response: Response):
         try:
-            db.command("ping")
+            request.app.state.db.command("ping")
         except PyMongoError:
             response.status_code = 503
             return {"status": "unavailable", "trace_id": request.state.trace_id}
         return {"status": "ok", "trace_id": request.state.trace_id}
-
-    return app
 
 
 def initialize_admin(accounts: Accounts, bootstrap: tuple[str, str] | None) -> None:
@@ -94,6 +111,9 @@ def application() -> FastAPI:
     client = MongoClient(env["MONGO_URL"], timeoutMS=int(config.timeout_seconds * 1000))
     db = client.get_database(env["MONGO_DB_NAME"], write_concern=WriteConcern(w="majority"))
     bootstrap = (env.get("AUTH_BOOTSTRAP_USERNAME") or "", env.get("AUTH_BOOTSTRAP_PASSWORD") or "")
+    txt_services = None
+    if env.get("MILVUS_URL") and env.get("EMBEDDING_MODEL"):
+        txt_services = IngestModel(config), TxtSearch(TxtIndex(config))
     return create_app(db, secret=env.get("AUTH_JWT_SECRET") or "",
                       origin=env.get("AUTH_ORIGIN") or "http://127.0.0.1:8000", bootstrap=bootstrap,
-                      close_db=client.close)
+                      close_db=client.close, txt_services=txt_services)
