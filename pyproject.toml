@@ -3,7 +3,7 @@ name = "rag-financial-demo"
 version = "0.2.0"
 description = "金融智能知识库本地演示"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = ["langgraph>=1,<2"]
 
 [dependency-groups]
 dev = [

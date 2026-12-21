@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2
 
-本地多账号演示，演示资料限公开金融文档。当前可运行离线入库骨架，使用虚构年报演示从校验到模拟发布。运行命令见[入库流程](backend/app/pipelines/ingest/README.md)。
+本地多账号演示，演示资料限公开金融文档。当前可用虚构年报演示入库和三条问答路径。运行命令见[入库流程](backend/app/pipelines/ingest/README.md)和[问答流程](backend/app/pipelines/query/README.md)。
 
 ## 从这里开始
 
