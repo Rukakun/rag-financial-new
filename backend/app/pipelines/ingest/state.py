@@ -10,6 +10,8 @@ class ContentBlock:
 
     paragraph: int  # 段落在样例中的位置，从 1 起
     text: str  # 该阶段的段落文字
+    start_line: int | None = None  # 原文起始行
+    end_line: int | None = None  # 原文结束行（含）
 
 
 @dataclass(frozen=True)
