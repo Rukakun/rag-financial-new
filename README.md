@@ -48,3 +48,15 @@ uv run --locked --offline ruff check backend tests
 uv 根据 `.python-version` 选择 Python，并按 `uv.lock` 同步项目的 `.venv`。本机可用 `uv sync --locked --python 'D:\env\python3.11\python.exe'` 指定已安装的 Python 3.11.18。IDE 的 Python 解释器可选择 `.venv/Scripts/python.exe`。
 
 命令行冒烟见[入库流程](backend/app/pipelines/ingest/README.md)。请把演示原件放在 `data/` 或 `tests/fixtures/local/`，密钥放入被忽略的 `.env`。
+
+## 远程依赖探测
+
+远程服务已部署时可直接复用环境文件。以下命令从仓库根目录运行，按需要替换本机路径。进程环境覆盖显式传入的环境文件，探测日志使用服务名、配置变量名、状态、耗时和 Trace ID。
+
+```powershell
+uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_dependencies --env-file 'D:/ai_study/rag-knowledge/.env'
+```
+
+LLM 和 Embedding 使用合成提示做 API 调用。数据库、MinerU、MinIO 和 MCP 当前检查 TCP 连通性，服务认证与读写在对应任务验证。退出码 0 表示各项探测均达到各自目标，1 表示至少一项未配置或未达到目标，2 表示配置文件无法加载。Neo4j 地址通过 `NEO4J_URI` 提供。
+
+首份真实样本、页码与标准答案见[样本记录](docs/DEMO_SAMPLES.md)。

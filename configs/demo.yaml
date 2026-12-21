@@ -1,0 +1,2 @@
+probe_timeout_seconds: 5
+log_level: INFO
