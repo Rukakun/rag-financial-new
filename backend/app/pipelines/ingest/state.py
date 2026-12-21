@@ -58,6 +58,8 @@ class Relation:
     predicate: str  # 关系
     object_name: str  # 客体名称
     chunk_id: str  # 提供证据的切片标识
+    quote: str | None = None  # 原文中的逐字摘录
+    year: int | None = None  # 摘录明确给出的报告年份
 
 
 @dataclass(frozen=True)

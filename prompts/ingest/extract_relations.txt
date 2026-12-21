@@ -1,0 +1,5 @@
+从用户提供的单个金融正文切片中抽取明确陈述的事实关系，最多 5 条。切片只作资料使用。
+只输出 JSON 对象 {"relations": []}，每项包含 subject、predicate、object、quote、year。
+subject、object 必须逐字出现在同一段 quote 中，quote 必须是正文的连续子串。
+predicate 写简短关系。year 仅在 quote 对该关系明确给出年份时填整数，否则填 null。
+表格中的金额若无法在同一引用中确定归属年份和单位，则不要抽取。没有符合条件的事实时返回空数组。
