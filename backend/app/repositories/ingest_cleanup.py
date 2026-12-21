@@ -19,9 +19,18 @@ def mark_document(app, row, actor_id):
                       task.get("options", {}).get("graph_scope", "off") != "off"),
         "indexed": bool("vector_collection" in row or task.get("stage") in {"index", "graph", "verify", "finished"}),
     }}, upsert=True)
-    app.permissions.publications.update_one({"_id": key, "status": "READY"}, {"$set": {"status": "DELETING"}})
-    app.ingest_tasks.finish(fields["task_id"], "CANCELLED")
-    return app.db.rag_demo_deletions.find_one({"_id": key})
+    tombstone = app.db.rag_demo_deletions.find_one({"_id": key})
+    revoke_document(app, tombstone)
+    return tombstone
+
+
+def revoke_document(app, tombstone):
+    """补齐中断的撤销步骤，允许从已写入的删除记录继续。"""
+    if tombstone["status"] == "DELETED":
+        return
+    app.permissions.publications.update_one({"_id": tombstone["_id"], "status": "READY"},
+                                           {"$set": {"status": "DELETING"}})
+    app.ingest_tasks.finish(tombstone["task_id"], "CANCELLED")
 
 
 def purge_document(app, row):

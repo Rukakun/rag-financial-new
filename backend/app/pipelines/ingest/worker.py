@@ -52,7 +52,8 @@ def consume(app, stop):
 def checkpoint(app, row, stage):
     task = app.ingest_tasks.rows.find_one({"_id": row["_id"], "status": "PROCESSING"})
     user = app.accounts.find(_id=row["submitted_by"], enabled=True)
-    if not task or not user:
+    key = {"kb": row["knowledge_base_id"], "doc": row["document_id"]}
+    if not task or not user or app.permissions.deletions.find_one({"_id": key}, {"_id": 1}):
         raise TaskStopped
     try:
         calculate_scope(app.permissions, user, "manage", (row["knowledge_base_id"],))

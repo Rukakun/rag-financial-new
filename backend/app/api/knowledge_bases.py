@@ -3,14 +3,23 @@
 from uuid import uuid4
 
 from fastapi import APIRouter, Request
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from app.repositories.ingest_tasks import utc_now
-from app.security.access_scope import ScopeDenied, calculate_scope
+from app.security.access_scope import ScopeDenied, calculate_scope, check_library_grants
 from .auth import Current
 from .contracts import ApiError, Identifier, Input
 
 router = APIRouter(prefix="/knowledge-bases")
+
+
+class KnowledgeBase(BaseModel):
+    id: str
+    can_manage: bool
+    name: str = ""
+    description: str = ""
+    graph_enabled: bool = False
+    status: str = "ACTIVE"
 
 
 class LibraryInput(Input):
@@ -54,3 +63,43 @@ def update_library(kb_id: Identifier, body: LibraryInput, request: Request, iden
         }, upsert=True)
         row = app.permissions.libraries.find_one({"_id": kb_id}, {"_id": 0})
     return {**row, "id": kb_id, "can_manage": True}
+
+
+@router.get("", response_model_exclude_unset=True)
+def list_libraries(request: Request, identity: Current) -> list[KnowledgeBase]:
+    with request.app.state.account_lock:
+        user = request.app.state.refresh_identity(identity)
+        policy = request.app.state.permissions
+        visible = []
+        libraries = list(policy.libraries.find().sort("created_at", -1))
+        known = {row["_id"] for row in libraries}
+        legacy = policy.publications.distinct("knowledge_base_id", {"status": "READY"})
+        libraries.extend({"_id": kb} for kb in sorted(set(legacy) - known))
+        for row in libraries:
+            kb = row["_id"]
+            metadata = {key: row[key] for key in ("name", "description", "graph_enabled") if key in row}
+            if row.get("deleting"):
+                if not row.get("deleted") and can_view_deleting_library(policy, user, kb):
+                    visible.append(KnowledgeBase(id=kb, can_manage=True, status="DELETING", **metadata))
+                continue
+            try:
+                calculate_scope(policy, user, "read", (kb,))
+            except ScopeDenied:
+                continue
+            try:
+                calculate_scope(policy, user, "manage", (kb,))
+            except ScopeDenied:
+                visible.append(KnowledgeBase(id=kb, can_manage=False, **metadata))
+            else:
+                visible.append(KnowledgeBase(id=kb, can_manage=True, **metadata))
+        return visible
+
+
+def can_view_deleting_library(policy, user, kb_id):
+    if user.role == "system_admin":
+        return True
+    try:
+        check_library_grants(policy, user, policy.active_subjects(user), "manage", kb_id)
+    except ScopeDenied:
+        return False
+    return True

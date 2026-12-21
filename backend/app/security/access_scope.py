@@ -44,12 +44,12 @@ def visible_documents(permissions: Permissions, user: Account, subjects: frozens
         raise ScopeDenied
     if user.role == "system_admin":
         return frozenset(docs)
-    _check_grants(permissions, user, subjects, action, kb_id)
+    check_library_grants(permissions, user, subjects, action, kb_id)
     rules = permissions.read_rules(kb_id, docs)
     return frozenset(doc for doc in docs if _can_read_document(rules.get(doc), subjects))
 
 
-def _check_grants(permissions: Permissions, user: Account, subjects: frozenset[Subject],
+def check_library_grants(permissions: Permissions, user: Account, subjects: frozenset[Subject],
                   action: Action, kb_id: str) -> None:
     """组或个人管理授权仍受角色限制。"""
     if action == "manage" and user.role != "knowledge_admin":

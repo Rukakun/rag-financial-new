@@ -4,8 +4,8 @@ import logging
 
 from fastapi import APIRouter, Request, Response
 
-from app.repositories.ingest_cleanup import mark_document, purge_document
-from app.security.access_scope import ScopeDenied, _check_grants
+from app.repositories.ingest_cleanup import mark_document, purge_document, revoke_document
+from app.security.access_scope import ScopeDenied, check_library_grants
 from .auth import Current
 from .contracts import ApiError, Identifier
 from .knowledge_bases import manage_library
@@ -49,7 +49,10 @@ def deletion_candidate(request, identity, document_id, kb_id):
     if len(allowed) != 1:
         raise ApiError(409, "INVALID_STATE", "存在多个可见文档，请指定 kb_id。")
     row = allowed[0]
-    return row if "actor_id" in row else mark_document(app, row, user.id)
+    if "actor_id" in row:
+        revoke_document(app, row)
+        return row
+    return mark_document(app, row, user.id)
 
 
 @router.delete("/documents/{document_id}", status_code=204)
@@ -76,7 +79,7 @@ def ensure_library_delete_access(request, identity, kb_id):
         return user
     if user.role != "system_admin":
         try:
-            _check_grants(app.permissions, user, app.permissions.active_subjects(user), "manage", kb_id)
+            check_library_grants(app.permissions, user, app.permissions.active_subjects(user), "manage", kb_id)
         except ScopeDenied:
             raise unavailable() from None
     return user

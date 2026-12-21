@@ -40,6 +40,7 @@ class Permissions:
         self.grants = db.rag_demo_knowledge_base_grants
         self.rules = db.rag_demo_document_permissions
         self.libraries = db.rag_demo_knowledge_bases
+        self.deletions = db.rag_demo_deletions
         self.publications = db.rag_demo_txt_publications
 
     def active_subjects(self, user: Account) -> frozenset[Subject]:
@@ -65,7 +66,9 @@ class Permissions:
 
     def ready_docs(self, kb_id: str) -> tuple[str, ...]:
         """以 READY 发布记录获取当前演示库的文档 ID。"""
-        return tuple(self.publications.distinct("document_id", {"knowledge_base_id": kb_id, "status": "READY"}))
+        query = {"knowledge_base_id": kb_id, "status": "READY"}
+        removed = set(self.deletions.distinct("document_id", {"knowledge_base_id": kb_id}))
+        return tuple(doc for doc in self.publications.distinct("document_id", query) if doc not in removed)
 
     def read_grants(self, kb_id: str) -> list[Grant]:
         """读取某个库的显式授权。"""
