@@ -10,6 +10,7 @@ from pymongo.write_concern import WriteConcern
 
 from app.config import DemoConfig
 from app.pipelines.ingest.state import IngestState
+from . import hybrid_milvus
 
 
 class TxtIndex:
@@ -65,16 +66,25 @@ class TxtIndex:
         name = self.collection_name(state.task_id)
         timeout = self.config.timeout_seconds
         with self.mongo() as db, self.milvus() as vectors:
-            vectors.create_collection(name, dimension=len(state.embeddings[0].values),
-                                      consistency_level="Strong", timeout=timeout)
+            dim = len(state.embeddings[0].values)
+            if state.embedding_model_id:
+                hybrid_milvus.create(vectors, name, dim, timeout)
+            else:
+                vectors.create_collection(name, dimension=dim, consistency_level="Strong", timeout=timeout)
             rows = self.chunk_rows(state)
             for start in range(0, len(state.embeddings), 128):
                 batch = state.embeddings[start:start + 128]
-                db.rag_demo_txt_chunks.insert_many([next(rows) for _ in batch])
-                vectors.insert(name, [
-                    {"id": ordinal, "chunk_id": embedding.chunk_id, "vector": list(embedding.values)}
-                    for ordinal, embedding in enumerate(batch, start + 1)
-                ], timeout=timeout)
+                records = [next(rows) for _ in batch]
+                db.rag_demo_txt_chunks.insert_many(records)
+                vectors.insert(name, [self.vector_row(row, embedding)
+                                      for row, embedding in zip(records, batch, strict=True)], timeout=timeout)
+
+    @staticmethod
+    def vector_row(row, embedding):
+        item = {"id": row["ordinal"], "chunk_id": embedding.chunk_id, "vector": list(embedding.values)}
+        if embedding.sparse:
+            item.update(learned_sparse=dict(embedding.sparse), bm25_text=hybrid_milvus.lexemes(row["search_text"]))
+        return item
 
     def drop_staging(self, state: IngestState) -> None:
         """清理当前任务的向量和切片，两边均尝试清理。"""

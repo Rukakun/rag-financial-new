@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P4-01 已接入知识库维护与 TXT 上传队列。P4-02 已接入多格式解析与原文定位。P4-03 已接入图表说明与授权原图回查。原文可用 `git show cf2b582:TASKS.md` 查看。
+**当前阶段**　P4-01 已接入知识库维护与 TXT 上传队列。P4-02 已接入多格式解析与原文定位。P4-03 已接入图表说明与授权原图回查。P4-04 已验证 BGE-M3 和 Milvus 三路索引。原文可用 `git show cf2b582:TASKS.md` 查看。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -73,7 +73,7 @@ Python 3.11 下锁定 LangGraph 1.3.5。离线运行通过 9 项测试和 15 个
 | P4-01 | 完成 | 库维护、单文件上传、去重、队列、取消与重启中断 | DM-01～02，AT-01、11，BT-01 |
 | P4-02 | 完成 | Markdown、PyMuPDF、MinerU 离线及 API、清洗、标题与递归切片 | DM-03，AT-01～02 |
 | P4-03 | 完成 | VLM 图表、图注、增强文本、原图回查 | DM-04，AT-03 |
-| P4-04 | 待办 | BGE-M3 Dense、Sparse 和 Milvus BM25 三路索引 | DM-03，AT-06，BT-06 |
+| P4-04 | 完成 | BGE-M3 Dense、Sparse 和 Milvus BM25 三路索引 | DM-03，AT-06，BT-06 |
 | P4-05 | 待办 | 按库、文档、章节或页码抽取三元组，保留资料来源 | DM-05，AT-04 |
 | P4-06 | 待办 | 核验发布、删除、清理与在途写入冲突 | DM-01～05，AT-10～11，BT-02、07 |
 | P5-01 | 待办 | 查询理解、改写、按需扩展和 HyDE | DM-06，AT-05，BT-08 |

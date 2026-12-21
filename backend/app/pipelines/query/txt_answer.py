@@ -53,7 +53,11 @@ def answer_txt(question: str, scope: Mapping[str, frozenset[str] | None],
     if require_access is not None:
         require_access()
     [vector] = model.embed([question])
-    evidence = search.search(scope, vector, require_access=require_access)
+    search_question = getattr(search, "search_question", None)
+    if search_question is not None:
+        evidence = search_question(scope, vector, question, require_access)
+    else:
+        evidence = search.search(scope, vector, require_access=require_access)
     if not evidence:
         return TxtAnswer(NO_EVIDENCE)
     for item in evidence:

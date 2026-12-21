@@ -4,6 +4,7 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 
+from app.adapters.bge_m3 import BgeEncoder
 from app.adapters.ingest_model import IngestModel
 from app.config import PROJECT_ROOT, load_config
 
@@ -22,6 +23,12 @@ class NodeGenerateEmbeddings(NodeBase):
     def process(self, state: IngestState) -> IngestState:
         """取检索文本的字符数和行数作为两个模拟维度。"""
         if state.document_path is not None:
+            bge = BgeEncoder.configured(self.model.config) if isinstance(self.model, IngestModel) else None
+            if bge is not None:
+                vectors = bge.encode([item.text for item in state.search_texts])
+                embeddings = tuple(Embedding(item.chunk_id, dense, sparse)
+                                   for item, (dense, sparse) in zip(state.search_texts, vectors, strict=True))
+                return replace(state, embeddings=embeddings, embedding_model_id=bge.model_id)
             return replace(state, embeddings=self._encode(state.search_texts))
         embeddings = tuple(
             Embedding(item.chunk_id, (float(len(item.text)), float(len(item.text.splitlines()))))

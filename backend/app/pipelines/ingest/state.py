@@ -66,6 +66,7 @@ class Embedding:
 
     chunk_id: str  # 对应的切片标识
     values: tuple[float, ...]  # 模型编码或离线样例数值
+    sparse: tuple[tuple[int, float], ...] = ()  # BGE-M3 学习稀疏词权重
 
 
 @dataclass(frozen=True)
@@ -121,6 +122,7 @@ class IngestState:
     validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
     capture_figures: Callable[[], tuple[tuple[FigureDescription, ...], tuple[str, ...]]] | None = None  # 原图和说明
     warnings: tuple[str, ...] = ()  # 可降级加工告警
+    embedding_model_id: str | None = None  # BGE-M3 权重和词表版本
     parser: str = "auto"  # 上传选择的解析器
     mineru_root: Path | None = None  # 离线清单根目录
     parse_pdf_remote: Callable[[Path], list[dict]] | None = None  # 授权后调用的远程解析器

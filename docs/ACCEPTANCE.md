@@ -111,3 +111,7 @@
 ## P4-03 图表和原图回查
 
 合成 PDF 含嵌入收入图及 `Figure 1. 2024 Revenue Breakdown` 图注。真实 VLM 返回说明并进入检索文本，图表切片正文只保留原图注。已登录 HTTP API 回读 PNG，未登录返回 401。上传 Trace ID 为 `6a6922a8c00d43599bf3e33566c4ff5c`。
+
+## P4-04 三路索引
+
+使用本机实际 BGE-M3 权重和远程 MongoDB、Milvus 上传公开年报 TXT。发布前分别查询 Dense、Sparse、BM25 并回查相同任务的切片键与 Dense 数值。任务完成并回读已发布切片，上传 Trace ID 为 `903234302e6d45a8b478f9c9fa097589`。

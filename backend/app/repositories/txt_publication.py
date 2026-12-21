@@ -5,6 +5,7 @@ from math import isclose
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.pipelines.ingest.state import IngestState, PublishedResult
+from . import hybrid_milvus
 from .txt_index import TxtIndex
 
 
@@ -28,6 +29,8 @@ class TxtPublication:
             for actual, expected in zip(rows, index.chunk_rows(state), strict=True):
                 if actual != expected:
                     raise ValueError("MongoDB 切片回读不一致")
+            if state.embedding_model_id:
+                self.verify_channels(vectors, state, name, timeout)
             for start in range(0, len(state.embeddings), 128):
                 batch = state.embeddings[start:start + 128]
                 ids = list(range(start + 1, start + len(batch) + 1))
@@ -45,6 +48,17 @@ class TxtPublication:
                         raise ValueError("Milvus 向量与来源不一致")
 
     @staticmethod
+    def verify_channels(vectors, state, name, timeout):
+        """通过三路搜索分别核对返回键是否属于当前任务。"""
+        keys = {index: item.chunk_id for index, item in enumerate(state.embeddings, 1)}
+        item = state.embeddings[0]
+        queries = {"dense": list(item.values), "sparse": dict(item.sparse), "bm25": state.search_texts[0].text}
+        for channel, query in queries.items():
+            hits = hybrid_milvus.search(vectors, name, channel, query, timeout)
+            if not hits or any(keys.get(hit["id"]) != hit["entity"]["chunk_id"] for hit in hits):
+                raise ValueError(f"{channel} 索引无法回查来源切片")
+
+    @staticmethod
     def document_key(state: IngestState) -> dict[str, str]:
         """使用库和文档标识作为 MongoDB 唯一发布键。"""
         return {"kb": state.knowledge_base_id, "doc": state.document_id}
@@ -54,7 +68,8 @@ class TxtPublication:
         row = {
             "_id": self.document_key(state), **self.index.scope(state), "status": "READY",
             "filename": state.filename, "vector_collection": result.vector_collection,
-            "embedding_model": self.index.config.environment["EMBEDDING_MODEL"],
+            "embedding_model": state.embedding_model_id or self.index.config.environment["EMBEDDING_MODEL"],
+            "index_kind": "bge_m3" if state.embedding_model_id else "legacy_dense",
             "embedding_dimensions": len(state.embeddings[0].values),
             "chunk_count": result.indexed_chunk_count, "relation_count": result.relation_count,
             "warnings": list(state.warnings),
