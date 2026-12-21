@@ -21,6 +21,7 @@ backend/app/pipelines/ingest/
 └── README.md    # 固定输入、预期输出、运行命令
 backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
 backend/app/cli/               # 本地依赖探测
+backend/app/adapters/          # 数据库 SDK 与远程读写探测
 backend/app/config.py         # YAML 默认值与凭据来源
 backend/app/logging_setup.py  # 命令日志与 Trace ID
 configs/demo.yaml             # 可提交的探测默认值
