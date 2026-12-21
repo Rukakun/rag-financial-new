@@ -1,5 +1,6 @@
 """入库节点共享的状态契约和固定调试输入。"""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,6 +13,8 @@ class ContentBlock:
     text: str  # 该阶段的段落文字
     start_line: int | None = None  # 原文起始行
     end_line: int | None = None  # 原文结束行（含）
+    page: int | None = None  # PDF 物理页码
+    section: str | None = None  # 完整章节路径
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,8 @@ class Chunk:
     start_line: int | None = None  # 原文起始行
     end_line: int | None = None  # 原文结束行（含）
     paragraph_offset: int | None = None  # 切片在原始段落内的字符偏移
+    page: int | None = None  # PDF 物理页码
+    section: str | None = None  # 完整章节路径
 
 
 @dataclass(frozen=True)
@@ -101,6 +106,9 @@ class IngestState:
     simulated_result: SimulatedResult | None = None  # j 核验后的模拟摘要
     document_path: Path | None = None  # A 节点使用的本地 TXT 原件路径
     validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
+    parser: str = "auto"  # 上传选择的解析器
+    mineru_root: Path | None = None  # 离线清单根目录
+    parse_pdf_remote: Callable[[Path], list[dict]] | None = None  # 授权后调用的远程解析器
     published_result: PublishedResult | None = None  # J 节点确认的真实发布摘要
 
 

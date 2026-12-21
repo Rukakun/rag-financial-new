@@ -28,11 +28,13 @@ def upload_document(kb_id: Identifier, request: Request, response: Response, ide
     filename = PureWindowsPath(file.filename or "").name
     if not filename or len(filename) > 255 or not filename.isprintable():
         raise ApiError(422, "INVALID_INPUT", "文件名无效。")
-    if PureWindowsPath(filename).suffix.lower() != ".txt" or parser != "auto":
-        raise ApiError(422, "INVALID_INPUT", "此入口支持 UTF-8 TXT 与 auto 解析。")
+    suffix = PureWindowsPath(filename).suffix.lower()
+    allowed = {"auto", "pymupdf", "mineru", "mineru_api"} if suffix == ".pdf" else {"auto"}
+    if suffix not in {".txt", ".md", ".markdown", ".pdf"} or parser not in allowed:
+        raise ApiError(422, "INVALID_INPUT", "文件类型或解析器无效。")
     task = IngestTask(task_id=uuid4().hex, document_id=uuid4().hex, knowledge_base_id=kb_id,
                       filename=filename, status="PENDING", stage="queued", created_at=utc_now())
-    path = original_path(app.upload_root, task.task_id)
+    path = original_path(app.upload_root, task.task_id, filename)
     try:
         digest = save_original(file.file, path)
     except UploadTooLarge:

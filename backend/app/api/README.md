@@ -24,6 +24,8 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 
 本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。原件与图表、任务、实验、会话历史及 SSE 随后续功能卡提供并接入相同授权规则。
 
-## ?????
+## 上传与加工
 
-??????????????? `POST /api/v1/knowledge-bases` ??????? `POST /api/v1/knowledge-bases/{kb_id}/documents` ???? multipart `file`???????????????? `runtime/uploads/`??? `GET /api/v1/tasks/{task_id}` ????? `POST /api/v1/tasks/{task_id}/cancel` ???????????? `FAILED / INTERRUPTED`???????
+知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown 和 PDF。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
+
+PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。清单结构见 [SP-03](../../../docs/SPECS.md#sp-03正文图表和图谱dm-0305)。

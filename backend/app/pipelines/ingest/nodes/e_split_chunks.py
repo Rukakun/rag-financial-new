@@ -19,7 +19,7 @@ class NodeSplitChunks(NodeBase):
             chunks = tuple(
                 chunk
                 for block in state.cleaned_blocks
-                for chunk in self._split_txt(state.document_id, block, originals[block.paragraph])
+                for chunk in self._split_block(state.document_id, block, originals[block.paragraph])
             )
             return replace(state, chunks=chunks)
         chunks = tuple(
@@ -30,13 +30,13 @@ class NodeSplitChunks(NodeBase):
 
 
     @staticmethod
-    def _split_txt(document_id: str, block: ContentBlock, original: ContentBlock) -> Iterator[Chunk]:
+    def _split_block(document_id: str, block: ContentBlock, original: ContentBlock) -> Iterator[Chunk]:
         """优先整行切分，原始段落与字符偏移共同定位切片。"""
         limit = 1600
         offset = len(original.text) - len(original.text.lstrip())
         if original.start_line is None or original.text[offset:offset + len(block.text)] != block.text:
             raise ValueError("切片无法对应原始段落")
-        start, line, part = 0, original.start_line, 1
+        start, line, part = 0, original.start_line + original.text[:offset].count("\n"), 1
         while start < len(block.text):
             end = min(start + limit, len(block.text))
             if end < len(block.text):
@@ -48,7 +48,7 @@ class NodeSplitChunks(NodeBase):
             end_line = line + breaks - int(text.endswith("\n"))
             yield Chunk(
                 f"{document_id}-{block.paragraph}-{part}",
-                block.paragraph, text, line, end_line, offset + start,
+                block.paragraph, text, line, end_line, offset + start, original.page, original.section,
             )
             start, line, part = end, line + breaks, part + 1
 

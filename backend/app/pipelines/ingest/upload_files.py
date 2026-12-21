@@ -11,11 +11,14 @@ class UploadTooLarge(Exception):
     """原件超过大小上限。"""
 
 
-def original_path(root: Path, task_id: str) -> Path:
+def original_path(root: Path, task_id: str, filename: str = "file.txt") -> Path:
     """原件路径只接受由服务端生成的任务标识。"""
     if len(task_id) != 32 or any(char not in "0123456789abcdef" for char in task_id):
         raise ValueError("无效任务标识")
-    return root / (task_id + ".txt")
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".txt", ".md", ".markdown", ".pdf"}:
+        raise ValueError("文件类型无效")
+    return root / (task_id + suffix)
 
 
 def save_original(source: BinaryIO, path: Path) -> str:

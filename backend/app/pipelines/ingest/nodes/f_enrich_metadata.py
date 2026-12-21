@@ -23,6 +23,10 @@ class NodeEnrichMetadata(NodeBase):
                 if chunk.start_line is None or chunk.end_line is None:
                     raise ValueError("检索文本需要原文行范围")
                 text = f"{state.filename} 第 {chunk.paragraph} 段（第 {chunk.start_line}–{chunk.end_line} 行）\n{chunk.text}"
+            if chunk.page is not None:
+                text = f"第 {chunk.page} 页\n{text}"
+            if chunk.section:
+                text = f"{chunk.section}\n{text}"
             description = descriptions_by_paragraph.get(chunk.paragraph)
             if description is not None:
                 text = f"{text}\n{description}"

@@ -36,6 +36,8 @@ class Chunk(BaseModel):
     start_line: int
     end_line: int
     text: str
+    page: int | None = None
+    section: str | None = None
 
 
 class DocumentPage(BaseModel):

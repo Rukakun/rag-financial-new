@@ -2,12 +2,16 @@
 
 import logging
 from dataclasses import replace
+from pathlib import Path
+
+from app.adapters import mineru
 
 from app.repositories.txt_publication import PublicationUncertain, TxtPublication
 from app.security.access_scope import ScopeDenied, calculate_scope
 
 from .base import NodeExecutionError
 from .graph import run_ingest
+from .parse_sources import ParserError
 from .state import demo_state
 from .upload_files import original_path
 
@@ -48,11 +52,31 @@ def checkpoint(app, row, stage):
 def process(app, row):
     state = replace(demo_state(), sample_text="", task_id=row["_id"], filename=row["filename"],
                     knowledge_base_id=row["knowledge_base_id"], document_id=row["document_id"],
-                    document_path=original_path(app.upload_root, row["_id"]))
+                    document_path=original_path(app.upload_root, row["_id"], row["filename"]),
+                    parser=row["options"].get("parser", "auto"))
     if not app.txt_services:
         app.ingest_tasks.finish(state.task_id, "FAILED", error_code="INDEX_UNAVAILABLE")
         return
     model, search = app.txt_services
+    config = search.index.config
+    token = config.environment.get("MINERU_API_TOKEN") or config.environment.get("MINERU_TOKEN")
+    root = config.environment.get("MINERU_OFFLINE_ROOT")
+
+    def require_parse_access():
+        with app.account_lock:
+            checkpoint(app, row, "parse")
+
+    def parse_remote(path):
+        try:
+            return mineru.extract(path, state.task_id, token, config.timeout_seconds, require_parse_access)
+        except TaskStopped:
+            raise
+        except TimeoutError as error:
+            raise ParserError("PARSER_TIMEOUT") from error
+        except Exception as error:
+            raise ParserError("PARSER_FAILED") from error
+
+    state = replace(state, mineru_root=Path(root) if root else None, parse_pdf_remote=parse_remote if token else None)
     publication = TxtPublication(search.index)
     staged = False
 
@@ -81,6 +105,10 @@ def process(app, row):
             app.ingest_tasks.finish(state.task_id, "COMPLETED", stage="finished")
             return
         code = "INVALID_DOCUMENT" if isinstance(cause, (UnicodeError, ValueError)) and not staged else "INGEST_FAILED"
+        if isinstance(cause, ParserError):
+            code = str(cause)
+        if isinstance(cause, TaskStopped):
+            code = "ACCESS_REVOKED"
         app.ingest_tasks.finish(state.task_id, "FAILED", error_code=code)
         cleanup_staging(publication, state, staged)
 

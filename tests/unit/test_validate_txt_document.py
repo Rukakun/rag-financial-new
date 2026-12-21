@@ -23,7 +23,7 @@ def test_validate_txt_keeps_the_decoded_snapshot(tmp_path):
 
 
 @pytest.mark.parametrize(("name", "content", "error"), [
-    ("report.pdf", b"plain text", "仅支持"),
+    ("report.pdf", b"plain text", "无法打开"),
     ("missing.txt", None, "不存在"),
     ("empty.txt", b" \r\n", "不能为空"),
     ("legacy.txt", b"\xff", "UTF-8"),

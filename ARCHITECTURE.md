@@ -49,4 +49,4 @@ Python 3.11 模块化单体。FastAPI 只处理请求、鉴权入口与响应。
 
 本期不做多租户、自定义角色、资料分级外发审批、审核与版本、自动恢复、额外队列中间件或自动评测。完整范围见 [Demo PRD](docs/PRD_Demo.md)。
 
-????? `backend/app/pipelines/ingest/worker.py` ??????????????????? `backend/app/repositories/ingest_tasks.py` ????
+上传队列由 `backend/app/pipelines/ingest/worker.py` 单消费者驱动。任务状态与同库内容去重由 `backend/app/repositories/ingest_tasks.py` 持久化。
