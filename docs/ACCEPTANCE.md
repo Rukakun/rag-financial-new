@@ -119,3 +119,9 @@
 ## P4-05 图谱抽取范围
 
 含两个不同章节的合成 Markdown 在真实模型、MongoDB、Milvus、Neo4j 下发布。指定 `Selected` 章节后只回读到该章节的一条带原文摘录的关系，排除章节未进入关系证据。上传 Trace ID 为 `bb43845a63f142669b598261f4b0fc40`。临时关系和索引已清理。
+
+## P4-06 删除与清理
+
+在真实 MongoDB、Milvus、Neo4j 上验证。注入 Neo4j 清理失败后删除返回 503，文档切片已不可读；恢复真实清理后重试返回 204，MongoDB 切片、Milvus 集合与 Neo4j 关系均已清除。Trace ID 为 `cc3a1e3f7f2c4a97914bacffa4349820`。
+
+暂停实际的 Milvus 写入流程后发起删除，文档先不可读，删除请求等待写入返回，随后确认无 READY 记录、切片和向量集合。Trace ID 为 `b832eb90af40430c849305d26c12f4d2`。也验证了该临时空库可删除。

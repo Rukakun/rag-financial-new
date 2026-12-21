@@ -56,6 +56,7 @@ class IngestTasks:
         update = {"$set": {"status": status, **details}}
         if status != "COMPLETED":
             update["$unset"] = {"active_digest": ""}
+            update["$set"]["cleanup_needed"] = True
         return self.rows.find_one_and_update(
             {"_id": task_id, "status": {"$in": list(ACTIVE)}}, update,
             return_document=ReturnDocument.AFTER,

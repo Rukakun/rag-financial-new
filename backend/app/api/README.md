@@ -32,4 +32,6 @@ PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<�
 
 如使用已有 BGE-M3 Python 环境，启动 API 前设置 `BGE_PYTHON` 为该环境的 Python 路径，并通过 `BGE_M3_PATH` 指向本地模型目录。该解释器需要安装 FlagEmbedding。`BGE_DEVICE`、`BGE_FP16` 跟随模型环境。切换权重或词表时使用新的 `BGE_MODEL_ID` 并重新导入。启用后新任务构建 BGE-M3 Dense、Sparse 和 Milvus BM25 索引。现有 Dense 索引仍按旧编码模型读取。
 
-库启用 `graph_enabled` 后，可在上传表单指定 `graph_scope=document`、`sections` 或 `pages`。`sections` 搭配换行分隔的完整章节路径 `graph_sections`，`pages` 搭配 PDF 物理页码 `graph_pages`，例如 `1,3-5`。未匹配的范围不会退回全文抽取。清单结构见 [SP-03](../../../docs/SPECS.md#sp-03正文图表和图谱dm-0305)。
+库启用 `graph_enabled` 后，可在上传表单指定 `graph_scope=document`、`sections` 或 `pages`。`sections` 搭配换行分隔的完整章节路径 `graph_sections`，`pages` 搭配 PDF 物理页码 `graph_pages`，例如 `1,3-5`。未匹配的范围不会退回全文抽取。
+
+管理者可删除有权管理的文档与库。删除先阻断读取，等在途写入退出后清除原件、图表、MongoDB 切片、Milvus 和 Neo4j 产物。清理暂时失败返回 503，可用同一删除请求继续。查看知识库文档时，管理者可看到失败任务和已发布切片的增强文本。清单结构见 [SP-03](../../../docs/SPECS.md#sp-03正文图表和图谱dm-0305)。

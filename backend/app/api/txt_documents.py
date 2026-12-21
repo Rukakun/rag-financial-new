@@ -1,5 +1,6 @@
 """按实时访问范围列出和读取已发布 TXT 文档。"""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
@@ -9,6 +10,7 @@ from app.security.access_scope import AccessScope, ScopeDenied, calculate_scope
 from app.security.session_service import Identity
 from .auth import Current
 from .contracts import ApiError, Identifier
+from .knowledge_bases import manage_library
 
 router = APIRouter()
 
@@ -17,7 +19,10 @@ class Document(BaseModel):
     knowledge_base_id: str
     document_id: str
     filename: str
-    chunk_count: int
+    chunk_count: int = 0
+    task_id: str | None = None
+    parser: str = "auto"
+    error_code: str | None = None
     status: str
     warnings: list[str] = []
     graph_ready: bool = False
@@ -41,6 +46,7 @@ class Chunk(BaseModel):
     page: int | None = None
     section: str | None = None
     asset_id: str | None = None
+    search_text: str | None = None
 
 
 class DocumentPage(BaseModel):
@@ -128,34 +134,87 @@ def list_libraries(request: Request, identity: Current) -> list[KnowledgeBase]:
 def list_documents(kb_id: Identifier, request: Request, identity: Current,
                    offset: Annotated[int, Query(ge=0)] = 0,
                    limit: Annotated[int, Query(ge=1, le=100)] = 30) -> DocumentPage:
-    scope = scope_for(request, identity, (kb_id,))
-    publications = request.app.state.permissions.publications
-    query = {"knowledge_base_id": kb_id, "status": "READY",
-             "document_id": {"$in": sorted(scope.document_ids[kb_id])}}
-    rows = publications.find(query).sort("document_id", 1).skip(offset).limit(limit)
-    result = DocumentPage(items=[Document.model_validate(row) for row in rows],
-                          total=publications.count_documents(query))
-    require_same_access(request, identity, scope)
-    return result
+    app = request.app.state
+    with app.account_lock:
+        scope = scope_for(request, identity, (kb_id,))
+        query = {"knowledge_base_id": kb_id, "status": "READY",
+                 "document_id": {"$in": sorted(scope.document_ids[kb_id])}}
+        records = list(app.permissions.publications.find(query))
+        if can_manage(request, identity, kb_id):
+            records.extend(unpublished_records(app, {"knowledge_base_id": kb_id}))
+        records.sort(key=lambda row: ((row.get("created_at") or datetime.min).replace(tzinfo=None), row["document_id"]),
+                     reverse=True)
+        return DocumentPage(items=[document_result(app, row) for row in records[offset:offset + limit]],
+                            total=len(records))
 
 
 @router.get("/documents/{document_id}")
 def read_document(document_id: Identifier, request: Request, identity: Current,
                   kb_id: Identifier | None = None) -> Document:
-    row, scope = _available_document(request, identity, document_id, kb_id)
-    require_same_access(request, identity, scope)
-    return Document.model_validate(row)
+    app = request.app.state
+    with app.account_lock:
+        row = document_for_detail(request, identity, document_id, kb_id)
+        return document_result(app, row)
 
 
-@router.get("/documents/{document_id}/chunks")
+def can_manage(request, identity, kb_id):
+    try:
+        manage_library(request, identity, kb_id)
+    except ApiError as error:
+        if error.code != "NOT_FOUND":
+            raise
+        return False
+    return True
+
+
+def unpublished_records(app, query):
+    tasks = app.ingest_tasks.rows.find({**query, "status": {"$ne": "COMPLETED"}})
+    for row in tasks:
+        key = {"kb": row["knowledge_base_id"], "doc": row["document_id"]}
+        if not app.db.rag_demo_deletions.find_one({"_id": key}):
+            yield row
+
+
+def document_for_detail(request, identity, document_id, kb_id):
+    try:
+        row, _ = _available_document(request, identity, document_id, kb_id)
+    except ApiError as error:
+        if error.code != "NOT_FOUND":
+            raise
+        query = {"document_id": document_id, **({"knowledge_base_id": kb_id} if kb_id else {})}
+        for candidate in unpublished_records(request.app.state, query):
+            if can_manage(request, identity, candidate["knowledge_base_id"]):
+                return candidate
+        raise
+    return row
+
+
+def document_result(app, row):
+    task = app.ingest_tasks.rows.find_one({"_id": row.get("task_id")}) or row
+    parser = task.get("options", {}).get("parser", "auto")
+    if parser == "auto" and row["filename"].lower().endswith(".pdf"):
+        parser = "pymupdf"
+    library = app.permissions.libraries.find_one({"_id": row["knowledge_base_id"]}) or {}
+    return Document.model_validate({**row, "parser": parser,
+                                   "graph_ready": row.get("graph_ready", False) and library.get("graph_enabled", True)})
+
+
+@router.get("/documents/{document_id}/chunks", response_model_exclude_unset=True)
 def read_chunks(document_id: Identifier, request: Request, identity: Current,
                 kb_id: Identifier | None = None, offset: Annotated[int, Query(ge=0)] = 0,
                 limit: Annotated[int, Query(ge=1, le=100)] = 30) -> ChunkPage:
-    row, scope = _available_document(request, identity, document_id, kb_id)
+    row = document_for_detail(request, identity, document_id, kb_id)
+    if row["status"] != "READY":
+        raise ApiError(409, "INVALID_STATE", "文档尚未发布。")
+    _, scope = _available_document(request, identity, document_id, kb_id)
+    allow_enhanced = can_manage(request, identity, row["knowledge_base_id"])
     query = {key: row[key] for key in ("task_id", "knowledge_base_id", "document_id")}
     chunks = request.app.state.db.rag_demo_txt_chunks
-    rows = chunks.find(query).sort("ordinal", 1).skip(offset).limit(limit)
+    projection = None if allow_enhanced else {"search_text": 0}
+    rows = chunks.find(query, projection).sort("ordinal", 1).skip(offset).limit(limit)
     result = ChunkPage(items=[Chunk.model_validate(item) for item in rows],
                        total=chunks.count_documents(query))
     require_same_access(request, identity, scope)
+    if allow_enhanced and not can_manage(request, identity, row["knowledge_base_id"]):
+        raise ApiError(403, "ACCESS_REVOKED", "访问范围已撤销。")
     return result

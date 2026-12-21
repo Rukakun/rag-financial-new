@@ -124,6 +124,7 @@ class IngestState:
     validated_text: str | None = None  # A 节点读出的 UTF-8 正文，供真实解析使用
     capture_figures: Callable[[], tuple[tuple[FigureDescription, ...], tuple[str, ...]]] | None = None  # 原图和说明
     warnings: tuple[str, ...] = ()  # 可降级加工告警
+    require_ingest_access: Callable[[], None] | None = None  # 阶段内后续外部调用前复核
     graph_ready: bool = False  # 图谱已完成抽取与写入
     choose_graph_chunks: Callable[[tuple[Chunk, ...]], tuple[Chunk, ...]] | None = None  # 图谱抽取范围
     require_graph_access: Callable[[], None] | None = None  # 图谱外部调用前复核

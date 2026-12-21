@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.adapters import mineru
 
+from app.repositories.ingest_cleanup import clean_unpublished
 from app.repositories.txt_publication import PublicationUncertain, TxtPublication
 from app.repositories.txt_relations import TxtRelations
 from app.security.access_scope import ScopeDenied, calculate_scope
@@ -30,11 +31,14 @@ class TaskStopped(Exception):
 def consume(app, stop):
     while not stop.is_set():
         try:
-            with app.account_lock:
-                row = app.ingest_tasks.claim()
-            if row:
-                process(app, row)
-                continue
+            with app.ingest_write_lock:
+                with app.account_lock:
+                    row = app.ingest_tasks.claim()
+                if row:
+                    process(app, row)
+                clean_unpublished(app)
+                if row:
+                    continue
         except Exception:
             LOGGER.error("入库队列执行异常")
         app.ingest_wakeup.wait(1)
@@ -83,32 +87,17 @@ def process(app, row):
     state = replace(state, mineru_root=Path(root) if root else None, parse_pdf_remote=parse_remote if token else None)
     publication = TxtPublication(search.index)
     state, relations = configure_graph(app, row, state, config, require_stage_access)
-    staged = False
-
     def execute(position, node, current):
-        nonlocal staged
         with app.account_lock:
             checkpoint(app, row, STAGES[position])
+            current = replace(current, require_ingest_access=lambda: require_stage_access(STAGES[position]))
             if position == 3 and current.document_path.suffix.lower() == ".pdf":
                 source = current
                 current = replace(source, capture_figures=lambda: capture_pdf_figures(
                     app, source, model, lambda: require_stage_access("figures"),
                 ))
             if position == 9:
-                if any(not figure_path(app.upload_root, state.task_id, item.asset_id).is_file()
-                       for item in current.figure_descriptions if item.asset_id):
-                    raise ValueError("原图未能回读")
-                if current.graph_ready and not graph_enabled(app, state.knowledge_base_id):
-                    current = disable_graph(current, relations)
-                try:
-                    result = node(current)
-                except NodeExecutionError as error:
-                    if not isinstance(error.__cause__, GraphVerificationFailed) or relations is None:
-                        raise
-                    result = node(disable_graph(current, relations))
-                app.ingest_tasks.finish(state.task_id, "COMPLETED", stage="finished", warnings=list(result.warnings))
-                return result
-        staged = staged or position == 7
+                return publish_task(app, node, current, relations)
         if position == 8 and relations is not None:
             try:
                 return node(current)
@@ -120,26 +109,45 @@ def process(app, row):
 
     try:
         run_ingest(state, model=model, publication=publication, relations=relations, execute=execute)
-    except TaskStopped:
-        app.ingest_tasks.finish(state.task_id, "FAILED", error_code="ACCESS_REVOKED")
-        cleanup_staging(publication, state, staged, relations)
     except Exception as error:
-        cause = error.__cause__ if isinstance(error, NodeExecutionError) else error
-        LOGGER.error("入库失败 task_id=%s node=%s error=%s", state.task_id,
-                     error.node_name if isinstance(error, NodeExecutionError) else "worker", type(cause).__name__)
-        if isinstance(cause, PublicationUncertain):
-            LOGGER.error("发布结果不明确 task_id=%s", state.task_id)
-            return
-        if app.permissions.publications.find_one({"task_id": state.task_id, "status": "READY"}):
-            app.ingest_tasks.finish(state.task_id, "COMPLETED", stage="finished")
-            return
-        code = "INVALID_DOCUMENT" if isinstance(cause, (UnicodeError, ValueError)) and not staged else "INGEST_FAILED"
-        if isinstance(cause, ParserError):
-            code = str(cause)
-        if isinstance(cause, TaskStopped):
-            code = "ACCESS_REVOKED"
-        app.ingest_tasks.finish(state.task_id, "FAILED", error_code=code)
-        cleanup_staging(publication, state, staged, relations)
+        record_failure(app, state.task_id, error)
+
+
+def publish_task(app, node, state, relations):
+    """在权限与状态锁内确认原图、索引、发布和任务终态。"""
+    if any(not figure_path(app.upload_root, state.task_id, item.asset_id).is_file()
+           for item in state.figure_descriptions if item.asset_id):
+        raise ValueError("原图未能回读")
+    if state.graph_ready and not graph_enabled(app, state.knowledge_base_id):
+        state = disable_graph(state, relations)
+    try:
+        result = node(state)
+    except NodeExecutionError as error:
+        if not isinstance(error.__cause__, GraphVerificationFailed) or relations is None:
+            raise
+        result = node(disable_graph(state, relations))
+    app.ingest_tasks.finish(state.task_id, "COMPLETED", stage="finished", warnings=list(result.warnings))
+    return result
+
+
+def record_failure(app, task_id, error):
+    cause = error.__cause__ if isinstance(error, NodeExecutionError) else error
+    node_name = error.node_name if isinstance(error, NodeExecutionError) else "worker"
+    LOGGER.error("入库失败 task_id=%s node=%s error=%s", task_id, node_name, type(cause).__name__)
+    row = app.permissions.publications.find_one({"task_id": task_id, "status": "READY"})
+    if row:
+        app.ingest_tasks.finish(task_id, "COMPLETED", stage="finished", warnings=row.get("warnings", []))
+        return
+    code = "INGEST_FAILED"
+    if node_name.startswith(("a_", "b_", "c_")) and isinstance(cause, ValueError):
+        code = "INVALID_DOCUMENT"
+    if isinstance(cause, ParserError):
+        code = str(cause)
+    if isinstance(cause, TaskStopped):
+        code = "ACCESS_REVOKED"
+    if isinstance(cause, PublicationUncertain):
+        code = "PUBLICATION_UNCONFIRMED"
+    app.ingest_tasks.finish(task_id, "FAILED", error_code=code)
 
 
 def graph_enabled(app, kb_id):
@@ -171,13 +179,3 @@ def disable_graph(state, relations):
     except Exception:
         LOGGER.error("图谱暂存清理失败 task_id=%s", state.task_id)
     return replace(state, graph_ready=False, relations=(), warnings=(*state.warnings, "GRAPH_FAILED"))
-
-
-def cleanup_staging(publication, state, staged, relations):
-    if relations is not None:
-        disable_graph(state, relations)
-    if staged:
-        try:
-            publication.index.drop_staging(state)
-        except Exception:
-            LOGGER.error("暂存清理失败 task_id=%s", state.task_id)

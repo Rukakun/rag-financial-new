@@ -73,9 +73,13 @@ class TxtIndex:
                 vectors.create_collection(name, dimension=dim, consistency_level="Strong", timeout=timeout)
             rows = self.chunk_rows(state)
             for start in range(0, len(state.embeddings), 128):
+                if state.require_ingest_access:
+                    state.require_ingest_access()
                 batch = state.embeddings[start:start + 128]
                 records = [next(rows) for _ in batch]
                 db.rag_demo_txt_chunks.insert_many(records)
+                if state.require_ingest_access:
+                    state.require_ingest_access()
                 vectors.insert(name, [self.vector_row(row, embedding)
                                       for row, embedding in zip(records, batch, strict=True)], timeout=timeout)
 

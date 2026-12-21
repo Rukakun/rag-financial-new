@@ -25,11 +25,13 @@ class NodeGenerateEmbeddings(NodeBase):
         if state.document_path is not None:
             bge = BgeEncoder.configured(self.model.config) if isinstance(self.model, IngestModel) else None
             if bge is not None:
+                if state.require_ingest_access:
+                    state.require_ingest_access()
                 vectors = bge.encode([item.text for item in state.search_texts])
                 embeddings = tuple(Embedding(item.chunk_id, dense, sparse)
                                    for item, (dense, sparse) in zip(state.search_texts, vectors, strict=True))
                 return replace(state, embeddings=embeddings, embedding_model_id=bge.model_id)
-            return replace(state, embeddings=self._encode(state.search_texts))
+            return replace(state, embeddings=self._encode(state.search_texts, state.require_ingest_access))
         embeddings = tuple(
             Embedding(item.chunk_id, (float(len(item.text)), float(len(item.text.splitlines()))))
             for item in state.search_texts
@@ -37,13 +39,15 @@ class NodeGenerateEmbeddings(NodeBase):
         return replace(state, embeddings=embeddings)
 
 
-    def _encode(self, texts: tuple[SearchText, ...]) -> tuple[Embedding, ...]:
+    def _encode(self, texts: tuple[SearchText, ...], require_access=None) -> tuple[Embedding, ...]:
         """分批提交检索文本，确保整份文档使用同一维度。"""
         if self.model is None or not texts:
             raise ValueError("真实向量编码需要模型配置及检索文本")
         embeddings = []
         for start in range(0, len(texts), 8):
             batch = texts[start:start + 8]
+            if require_access:
+                require_access()
             vectors = self.model.embed([item.text for item in batch])
             embeddings.extend(Embedding(item.chunk_id, v) for item, v in zip(batch, vectors, strict=True))
         if len({len(item.values) for item in embeddings}) != 1:

@@ -4,7 +4,8 @@ from pathlib import PureWindowsPath
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
+from starlette.datastructures import UploadFile as MultipartFile
 from pymongo.errors import DuplicateKeyError
 
 from app.pipelines.ingest.graph_selection import parse_selection
@@ -17,7 +18,14 @@ from .knowledge_bases import manage_library
 router = APIRouter()
 
 
-@router.post("/knowledge-bases/{kb_id}/documents", status_code=202)
+async def check_file_field(request: Request):
+    form = await request.form()
+    files = [name for name, value in form.multi_items() if isinstance(value, MultipartFile)]
+    if files != ["file"]:
+        raise ApiError(422, "INVALID_INPUT", "每次须上传一个 file 文件字段。")
+
+
+@router.post("/knowledge-bases/{kb_id}/documents", status_code=202, dependencies=[Depends(check_file_field)])
 def upload_document(kb_id: Identifier, request: Request, response: Response, identity: Current,
                     file: Annotated[UploadFile, File()], parser: Annotated[str, Form()] = "auto",
                     company: Annotated[str, Form(max_length=128)] = "",
@@ -109,6 +117,7 @@ def cancel_task(task_id: Identifier, request: Request, identity: Current) -> Ing
         if row["status"] == "CANCELLED":
             return IngestTask.model_validate(row)
         updated = request.app.state.ingest_tasks.finish(task_id, "CANCELLED")
+        request.app.state.ingest_wakeup.set()
         if not updated:
             raise ApiError(409, "INVALID_STATE", "任务已结束。")
         return IngestTask.model_validate(updated)
