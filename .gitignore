@@ -1,0 +1,35 @@
+# Local credentials and private configuration
+.env
+.env.*
+!.env.example
+/configs/*.local.yaml
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Frontend
+node_modules/
+dist/
+coverage/
+
+# Local documents, generated indexes and logs
+/data/
+/uploads/
+/models/
+/runtime/
+/logs/
+*.log
+/tests/fixtures/local/
+
+# Editor and OS files
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
