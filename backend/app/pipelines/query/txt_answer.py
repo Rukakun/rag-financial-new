@@ -64,6 +64,13 @@ def answer_txt(question: str, scope: Mapping[str, frozenset[str] | None],
         docs = scope.get(item.knowledge_base_id, frozenset())
         if docs is not None and item.document_id not in docs:
             raise ValueError("召回结果超出访问范围")
+    return select_answer(question, evidence, model, require_access)
+
+
+def select_answer(question, evidence, model, require_access):
+    """从已复核的原文中选择行号，复用相同的引用校验。"""
+    if not evidence:
+        return TxtAnswer(NO_EVIDENCE)
     prompt = (PROJECT_ROOT / "prompts/query/select_txt_evidence.txt").read_text(encoding="utf-8")
     sources = [
         {"source": n, "lines": {i: line for i, line in enumerate(item.text.splitlines(), 1)}}

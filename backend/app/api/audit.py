@@ -21,7 +21,7 @@ ACTIONS = frozenset({
     "get_grants", "get_document_rule", "list_libraries", "list_documents", "read_document",
     "read_chunks", "query_documents", "list_events", "list_users", "list_groups",
     "create_library", "update_library", "delete_library", "upload_document", "get_task", "cancel_task",
-    "delete_document", "read_original", "read_asset",
+    "delete_document", "read_original", "read_asset", "run_experiment",
 })
 
 

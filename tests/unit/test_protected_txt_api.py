@@ -77,6 +77,17 @@ def protected_app():
         yield client, model, search, admin, _identity(client, "staff")
 
 
+def test_experiment_scope_and_switches(protected_app):
+    client, model, search, admin, staff = protected_app
+    path = "/api/v1/retrieval/experiments"
+    body = {"kb_ids": ["bank"], "question": QUESTION}
+    assert client.post(path, headers=staff, json=body).status_code == 404
+    for fields, status in [({"kb_ids": []}, 422), ({"kb_ids": ["missing"]}, 404),
+                           ({"channels": ["web"]}, 422), ({"channels": ["bm25"], "hyde": "on"}, 422)]:
+        assert client.post(path, headers=admin, json={**body, **fields}).status_code == status
+    assert not model.requests and not search.scopes
+
+
 def test_mixed_scope_and_hidden_documents_never_enter_query(protected_app):
     client, model, search, admin, staff = protected_app
     assert client.get("/api/v1/documents/visible/chunks").status_code == 401

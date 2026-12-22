@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。线上问答入口仍为现有 Dense 和原文选证链路，另提供离线入库与 LangGraph 问答骨架。环境初始化见 [README](README.md)。
+**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。原 graph.py 运行离线样例。远程三路召回与本地重排待补验。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 

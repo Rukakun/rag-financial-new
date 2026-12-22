@@ -1,6 +1,26 @@
 """按样例候选顺序去重并选取证据。"""
 
+from app.adapters.reranker import rerank
+from ..ranking import apply_scores, fuse, passages, select
+from ..live_state import LiveState
 from ..state import QueryState, QueryUpdate, demo_input, Evidence
+
+
+def rank(state: LiveState):
+    """保留融合顺序，重排失败时使用原排名。"""
+    options, services = state["options"], state["services"]
+    ranking, sources = fuse(state["lists"], options.rrf_k)
+    status = "skipped"
+    if options.rerank and ranking:
+        services.check()
+        try:
+            texts = [sources[row.key].text for row in ranking]
+            apply_scores(ranking, rerank(services.index.config, state["question"], texts))
+            status = "ok"
+        except Exception:
+            status = "failed"
+    selected = select(ranking, sources, state["understanding"].entities)
+    return {"ranking": ranking, "rerank_status": status, "context": passages(selected), "selected": selected}
 
 
 def process(state: QueryState) -> QueryUpdate:

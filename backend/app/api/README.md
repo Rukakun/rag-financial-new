@@ -37,3 +37,11 @@ PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<�
 库启用 `graph_enabled` 后，可在上传表单指定 `graph_scope=document`、`sections` 或 `pages`。`sections` 搭配换行分隔的完整章节路径 `graph_sections`，`pages` 搭配 PDF 物理页码 `graph_pages`，例如 `1,3-5`。未匹配的范围不会退回全文抽取。
 
 管理者可删除有权管理的文档与库。删除先阻断读取，等在途写入退出后清除原件、图表、MongoDB 切片、Milvus 和 Neo4j 产物。清理暂时失败返回 503，可用同一删除请求继续。查看知识库文档时，管理者可看到失败任务和已发布切片的增强文本。清单结构见 [SP-03](../../../docs/SPECS.md#sp-03正文图表和图谱dm-0305)。
+
+## P5 检索
+
+登录后向 `POST /api/v1/retrieval/experiments` 发送 [SP-06 的 JSON](../../../docs/SPECS.md#sp-06检索实验台dm-11)。需对全部选库拥有管理权限。实验返回 understanding、lists、ranking、rerank_status、context、node_ms 和 trace_id。开启联网须同时传 web=true 并在 channels 中选择 web。图谱可传 graph_hops=2 限制为两跳。
+
+`POST /api/v1/query/txt` 增加 mode=fast 或 smart，使用多路检索和原文选证。省略 mode 使用原 Dense 路径。实验与问答共享单进程前台名额。
+
+BGE_PYTHON 指向已安装 FlagEmbedding 的 Python。MCP_PYTHON 和 RERANK_PYTHON 默认复用它，分别需要 mcp 和 dashscope。联网读取 MCP_DASHSCOPE_BASE_URL 和 OPENAI_API_KEY_ALI。线上重排使用百炼 `OPENAI_API_KEY_ALI`，本 Demo 验证的配置为 `TEXT_RERANK_MODEL=qwen3.7-text-rerank`。设置 RERANK_PROVIDER=local 时改用本地 BGE_RERANKER_LARGE 权重目录。

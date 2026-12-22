@@ -35,3 +35,9 @@ uv run --locked --directory backend python -X utf8 -m app.cli.query_txt --env-fi
 `repositories/txt_search.py` 只搜索选定库的 READY 发布索引，核对任务、文档及切片键后回读正文。`txt_answer.py` 让模型选择原文行范围，由服务端重建摘录和编号，并校验摘录是否包含问题要求的年份。结果定位到 TXT 切片及其行范围。此命令供本机操作者验收。
 
 多账号通过[受保护 API](../../api/README.md)运行相同的真实 TXT 问答。后端根据当前账号、组及文档限制计算范围，复核通过后才召回、送模型和返回引用。
+
+## 在线执行
+
+[live_graph.py](live_graph.py) 编排同一组节点文件中的在线函数，类型见 [live_state.py](live_state.py)。C 通过 [recall.py](recall.py) 并行调度授权索引、图谱与可选 MCP。D 在 [ranking.py](ranking.py) 计算 RRF、还原重排位置和合并相邻来源。实验在 D 后返回，普通请求经 E 选取原文。调用说明见 [API](../../api/README.md#p5-检索)。
+
+从根目录运行 `uv run --locked --offline pytest -q tests/unit/test_query_retrieval.py tests/unit/test_protected_txt_api.py` 检查模拟召回、排序和权限边界。

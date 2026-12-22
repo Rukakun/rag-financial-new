@@ -1,6 +1,7 @@
 """统一记录问答节点的开始、完成和失败上下文。"""
 
 import logging
+from time import perf_counter
 from collections.abc import Callable
 
 from .state import QueryState, QueryUpdate
@@ -21,3 +22,15 @@ def logged_node(name: str, process: QueryNode) -> QueryNode:
         return result
 
     return run
+
+
+def timed(name, node):
+    """用墙钟时间记录节点，保留权限异常类型。"""
+    def execute(state):
+        start = perf_counter()
+        update = node(state)
+        elapsed = round((perf_counter() - start) * 1000, 2)
+        logger.info("节点 %s 完成，耗时 %.2f ms", name, elapsed)
+        return {**update, "node_ms": {**state.get("node_ms", {}), name: elapsed}}
+
+    return execute
