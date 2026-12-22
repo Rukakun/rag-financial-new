@@ -30,6 +30,11 @@ backend/app/repositories/      # 切片、向量、图谱、发布记录和会�
 backend/app/config.py         # YAML 默认值与凭据来源
 backend/app/logging_setup.py  # 命令日志与 Trace ID
 configs/demo.yaml             # 可提交的探测默认值
+frontend/src/router/          # 六个页面入口和角色守卫
+frontend/src/stores/          # Pinia 内存会话、选库与取消信号
+frontend/src/api/             # Fetch JSON、凭据刷新和 POST SSE 解析
+frontend/src/views/           # 模拟年报预览与业务入口，组件放在 components/
+frontend/tests/               # Vitest 离线路由、会话和事件流测试
 tests/unit/      # 离线运行顺序与状态测试
 ```
 

@@ -1,0 +1,48 @@
+import { defineStore } from 'pinia'
+import { shallowRef } from 'vue'
+import { refresh } from '../api/auth'
+import type { Session } from '../types/api'
+
+/** 身份和选库分别管理取消信号，切库不会打断共享的凭据轮换。 */
+export const useSession = defineStore('session', () => {
+  const current = shallowRef<Session>() // 仅驻留内存的身份
+  const scope = shallowRef<readonly string[]>([]) // 当前选择的知识库
+  let requests = new AbortController()
+  let identity = new AbortController()
+  let pending: Promise<void> | undefined
+
+  function select(ids: string[]) {
+    requests.abort()
+    requests = new AbortController()
+    scope.value = [...ids]
+  }
+
+  function reset(next?: Session) {
+    identity.abort()
+    identity = new AbortController()
+    pending = undefined
+    select([])
+    current.value = next
+  }
+
+  /** 同一身份只允许一次刷新，迟到的成功或失败都不能修改新身份。 */
+  function renew() {
+    const { signal } = identity
+    const previous = current.value?.user
+    pending ??= refresh(signal).then(next => {
+      signal.throwIfAborted()
+      if (previous && previous.id !== next.user.id) throw new Error('账号已切换')
+      if (previous && (previous.role !== next.user.role ||
+        previous.group_ids.join() !== next.user.group_ids.join())) select([])
+      current.value = next
+    }).catch(error => {
+      if (!signal.aborted) reset()
+      throw error
+    }).finally(() => {
+      if (!signal.aborted) pending = undefined
+    })
+    return pending
+  }
+
+  return { current, scope, select, reset, renew, requestSignal: () => requests.signal }
+})

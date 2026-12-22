@@ -6,6 +6,7 @@
 
 | 想了解 | 入口 |
 |---|---|
+| 如何启动前端、预览模拟年报和运行测试 | [前端运行说明](frontend/README.md) |
 | 如何从年报走到有引用的回答 | [一页架构](ARCHITECTURE.md) |
 | 这次做哪些功能 | [Demo 需求](docs/PRD_Demo.md) · [完整产品蓝图](docs/PRD.md) |
 | 谁可以看到哪些资料 | [权限设计](docs/PERMISSIONS.md) |

@@ -1,0 +1,59 @@
+.workspace { display: flex; min-height: calc(100dvh - 64px) }
+.workspace svg, .topics svg { width: 19px; height: 19px; flex: none }
+.workspace button, .bar, .topics button, .controls, .byline {
+  display: flex; align-items: center; gap: 10px;
+}
+.bar { height: 60px; padding: 0 22px; font-weight: 600; border-bottom: 1px solid var(--line) }
+.bar button { margin-left: auto; padding: 6px; font-size: 14px }
+.answer .bar button:first-child { margin-left: 0 }
+.bar span, .controls > span, figcaption span { font-size: 13px; color: var(--muted); font-weight: 400 }
+.bar .demo { background: var(--wash); padding: 2px 8px; border-radius: 4px; white-space: nowrap }
+.bar .compact { display: none }
+.history { flex: 0 0 clamp(196px, 17vw, 270px); background: #f7fafc; border-right: 1px solid var(--line) }
+.topics { padding: 16px 12px }
+.topics button { width: 100%; padding: 12px; margin-bottom: 6px; border-radius: 6px }
+.topics [aria-pressed=true] { color: var(--teal); background: #dcefed; font-weight: 600 }
+.answer { flex: 1; min-width: 0 }
+.reading { max-width: 740px; margin: 0 auto; padding: clamp(30px, 6vh, 76px) clamp(22px, 4vw, 64px) }
+h1 { font-size: clamp(23px, 2vw, 32px); line-height: 1.45; letter-spacing: -.02em }
+.byline { margin: 34px 0 12px; font-weight: 600; color: var(--teal) }
+.byline i { width: 16px; height: 16px; background: var(--teal); clip-path: polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%) }
+.reading p { font-size: 17px; line-height: 2; min-height: 68px }
+.reading strong { white-space: nowrap }
+.workspace .cite { display: inline-flex; background: var(--highlight); padding: 0 6px; border-radius: 4px; font-size: 14px }
+figure { margin: 26px 0; padding: 20px 0 24px; border-block: 1px solid var(--line) }
+figcaption { font-weight: 600 }
+figcaption span { float: right }
+.row { display: grid; align-items: center; grid-template-columns: 60px 1fr 56px; gap: 12px; margin-top: 16px; font-size: 14px }
+.row b { text-align: right }
+.row i { display: block; height: 16px; background: #a5c2cd; border-radius: 0 3px 3px 0 }
+.row:last-child i { background: var(--teal) }
+.source { font-size: 14px; color: var(--teal); text-align: left; flex-wrap: wrap }
+.source:hover { text-decoration: underline }
+.source span { white-space: nowrap }
+.controls { margin-top: 42px; gap: 16px; flex-wrap: wrap }
+.controls .el-button { height: 38px; gap: 0 }
+.evidence { flex: 0 0 clamp(355px, 32vw, 520px); background: var(--wash); border-left: 1px solid var(--line) }
+.paper { margin: 22px; padding: 30px 7% 20px; background: white; box-shadow: 0 3px 14px #18334b10; color: #263b50 }
+.running { display: flex; justify-content: space-between; font-size: 11px; padding-bottom: 10px; border-bottom: 2px solid var(--ink) }
+.paper h3 { text-align: center; font-size: 16px; margin: 30px 0 20px }
+.paper h4 { font-size: 14px; margin-bottom: 8px }
+.paper p { font-size: 14px; line-height: 2; text-indent: 2em; text-align: justify }
+mark, .cited { background: var(--highlight); color: inherit }
+table { width: 100%; border-collapse: collapse; font-size: 12px }
+caption { margin: 24px 0 6px; color: var(--muted); text-align: right }
+th, td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--line) }
+th { background: var(--wash); border-top: 1px solid var(--ink) }
+th:first-child, td:first-child { text-align: left }
+.paper footer { text-align: center; margin-top: 44px; font-size: 12px }
+@media (max-width: 1000px) {
+  .workspace aside { display: none }
+  .bar .compact { display: flex }
+  .paper { margin: 0; padding: 10px 0; box-shadow: none }
+}
+@media (max-width: 520px) {
+  .bar { padding: 0 10px; gap: 6px; font-size: 14px }
+  .bar > svg { display: none }
+  .controls { gap: 10px; margin-top: 30px }
+  .reading { padding: 28px 18px }
+}
