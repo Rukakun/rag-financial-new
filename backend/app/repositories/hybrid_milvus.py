@@ -33,11 +33,11 @@ def lexemes(text: str) -> str:
     return sub(r"([\u3400-\u9fff])", r" \1 ", text)
 
 
-def search(vectors, name: str, channel: str, query, timeout: float):
+def search(vectors, name: str, channel: str, query, timeout: float, limit: int = 5):
     """单通道搜索，供核验及后续召回节点使用。"""
     if channel == "bm25":
         query = lexemes(query)
-    [hits] = vectors.search(name, data=[query], anns_field=FIELDS[channel], limit=5,
+    [hits] = vectors.search(name, data=[query], anns_field=FIELDS[channel], limit=limit,
                             output_fields=["chunk_id"], consistency_level="Strong", timeout=timeout,
                             search_params={"metric_type": METRICS[channel]})
     return hits

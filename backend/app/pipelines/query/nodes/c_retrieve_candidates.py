@@ -1,11 +1,18 @@
 """从预设范围内取得虚构样例证据。"""
 
+from ..recall import retrieve
+from ..plan import PlanState
 from ..state import QueryState, QueryUpdate, demo_input, Evidence
 
 SAMPLE_CORPUS = (
     Evidence("demo-doc", 1, "青禾银行发行绿色债券。"),
     Evidence("other-doc", 2, "另一份虚构报告提及绿色债券。"),
 )
+
+
+def recall(state: PlanState):
+    """并行召回各独立列表。"""
+    return {"lists": retrieve(state)}
 
 
 def process(state: QueryState) -> QueryUpdate:

@@ -7,6 +7,7 @@ from neo4j import GraphDatabase, Query
 from app.config import DemoConfig
 from app.pipelines.ingest.state import IngestState, Relation
 from app.repositories.txt_index import TxtIndex
+from .query_sources import Publication
 
 
 class TxtRelations:
@@ -49,7 +50,7 @@ class TxtRelations:
                 }]->(o)
             """, rows=[asdict(row) for row in relations[start:start + 128]], **scope)
 
-    def read(self, state: IngestState) -> tuple[Relation, ...]:
+    def read(self, state: IngestState | Publication) -> tuple[Relation, ...]:
         """回读该任务的完整关系和对应证据。"""
         rows = self._run("""
             MATCH (s:RagDemoTxtEntity)-[r:RAG_DEMO_TXT_FACT]->(o:RagDemoTxtEntity)
