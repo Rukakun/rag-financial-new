@@ -26,8 +26,6 @@ button:hover { color: var(--teal) }
 .context { border-left: 1px solid #638098; padding-left: 28px }
 .account { margin-left: auto }
 nav { flex-wrap: wrap; gap: 20px }
-.entry { max-width: 600px; margin: 12vh auto; padding: 24px }
-.entry p { margin: 16px 0 }
 @media (max-width: 620px) {
   .context { display: none }
   .mast { gap: 12px; padding: 12px 16px }

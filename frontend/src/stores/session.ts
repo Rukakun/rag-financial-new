@@ -10,6 +10,7 @@ export const useSession = defineStore('session', () => {
   let requests = new AbortController()
   let identity = new AbortController()
   let pending: Promise<void> | undefined
+  let draft: { target: '/chat' | '/experiments'; question: string } | undefined
 
   function select(ids: string[]) {
     requests.abort()
@@ -21,6 +22,7 @@ export const useSession = defineStore('session', () => {
     identity.abort()
     identity = new AbortController()
     pending = undefined
+    draft = undefined
     select([])
     current.value = next
   }
@@ -33,7 +35,10 @@ export const useSession = defineStore('session', () => {
       reset()
       return
     }
-    if (auth.user.role !== next.role || auth.user.group_ids.join() !== next.group_ids.join()) select([])
+    if (auth.user.role !== next.role || auth.user.group_ids.join() !== next.group_ids.join()) {
+      draft = undefined
+      select([])
+    }
     current.value = { ...auth, user: next }
   }
 
@@ -45,7 +50,10 @@ export const useSession = defineStore('session', () => {
       signal.throwIfAborted()
       if (previous && previous.id !== next.user.id) throw new Error('账号已切换')
       if (previous && (previous.role !== next.user.role ||
-        previous.group_ids.join() !== next.user.group_ids.join())) select([])
+        previous.group_ids.join() !== next.user.group_ids.join())) {
+        draft = undefined
+        select([])
+      }
       current.value = next
     }).catch(error => {
       if (!signal.aborted) reset()
@@ -56,6 +64,18 @@ export const useSession = defineStore('session', () => {
     return pending
   }
 
-  return { current, scope, select, reset, renew, updateUser,
+  /** 两个页面间一次性交接问题，避免问题出现在地址和浏览器历史中。 */
+  function carryQuestion(target: '/chat' | '/experiments', question: string) {
+    draft = { target, question: question.trim() }
+  }
+
+  function takeQuestion(target: '/chat' | '/experiments') {
+    if (draft?.target !== target) return ''
+    const question = draft.question
+    draft = undefined
+    return question
+  }
+
+  return { current, scope, select, reset, renew, updateUser, carryQuestion, takeQuestion,
     requestSignal: () => requests.signal, identitySignal: () => identity.signal }
 })

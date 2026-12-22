@@ -6,7 +6,7 @@ import { failure } from '../../views/accountText'
 import DocumentPreview from './DocumentPreview.vue'
 import { sourceUrl } from './sourceUrl'
 
-const props = defineProps<{ source: Citation; kbId?: string }>()
+const props = defineProps<{ source: Citation; kbId?: string; numbered?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const locator = computed(() => props.source.locator)
 const library = computed(() => locator.value?.knowledge_base_id ?? props.kbId)
@@ -40,7 +40,7 @@ onBeforeUnmount(() => state.abort())
 <template>
   <section class="source-evidence" aria-label="引用详情">
     <div class="section-heading">
-      <h3>[{{ source.n }}] {{ source.title }}</h3>
+      <h3><span v-if="numbered !== false">[{{ source.n }}] </span>{{ source.title }}</h3>
       <button class="text-action" type="button" @click="emit('close')">关闭来源</button>
     </div>
     <p v-if="!source.available" class="form-error">此来源已失效。</p>

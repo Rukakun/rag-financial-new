@@ -33,11 +33,12 @@ configs/demo.yaml             # 可提交的探测默认值
 frontend/src/router/          # 六个页面入口和角色守卫
 frontend/src/stores/          # Pinia 内存会话、选库与取消信号
 frontend/src/api/             # JSON、单文件表单、鉴权二进制读取、凭据刷新和 POST SSE 解析
-frontend/src/views/           # 模拟年报预览、登录、个人中心、知识库与智能问答
+frontend/src/views/           # 模拟年报预览、登录、个人中心、知识库、智能问答与检索实验台
 frontend/src/views/admin/     # 账号、用户组、授权和操作审计页面
 frontend/src/components/     # 库与文档授权、分页和模拟来源预览组件
 frontend/src/components/knowledge/  # 建库、上传、任务轮询、切片和来源预览
 frontend/src/components/chat/  # 会话记录、提问、流式状态与正文渲染
+frontend/src/components/experiments/  # 检索配置、通道详情、排名与 HyDE 对照
 frontend/tests/               # Vitest 离线路由、会话和事件流测试
 tests/unit/      # 离线运行顺序与状态测试
 ```
@@ -63,3 +64,5 @@ Python 3.11 模块化单体。FastAPI 只处理请求、鉴权入口与响应。
 知识库页面通过 [SP-02 接口](docs/SPECS.md) 读取服务端可管理能力和任务状态。文档详情经鉴权加载切片、PDF 单页和图表原图。PDF 由后端按物理页码渲染，切换页面或关闭详情时释放浏览器预览资源。
 
 智能问答页面用本人会话 API 加载历史，用 SSE 维护当前轮次的进度、正文和引用。断流后重新读取轮次确认终态。来源核对复用鉴权后的 PDF、图表和切片请求，引用使用库、文档与切片标识定位。
+
+检索实验台调用与问答共用的检索流程，在证据构建处结束。实验参数和结果保留在页面内存中，两次 HyDE 运行各自保留参数与 Trace ID。问答与实验台经当前身份的内存状态一次性交接问题。

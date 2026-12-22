@@ -27,7 +27,7 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 
 请使用上述 IP 打开页面。浏览器地址须与 AUTH_ORIGIN 完全一致。生产构建产物位于 dist，部署时需配置同源 API 转发和历史路由回退。
 
-- `/login` 登录后进入 `/chat`。`/profile` 查看账号与角色、修改密码或退出。`/experiments` 留给 P7-05。
+- `/login` 登录后进入 `/chat`。`/profile` 查看账号与角色、修改密码或退出。
 - 在 `/chat` 选库、提问及继续本人会话。Enter 发送，Shift+Enter 换行。首次发送时创建新会话，后续提问在当前会话中进行。点击引用编号打开来源栏。PDF 用物理页码定位，文本显示对应切片，图表可查看原图。失效来源有单独标记。
 - 点击停止生成后，页面重读历史确认终态。若确认超时，使用刷新历史重新核对。显示的用量和首段正文耗时来自当轮 SSE。切库会停止在途请求并关闭来源，选库变化后的记忆由后端重新校验。
 - `/admin` 仅系统管理员可见。账号页支持创建、编辑角色与组、启停和密码重置。用户组页支持创建、改名和删除。审计页按人员、操作、时间及 Trace ID 查询，时间按浏览器本地时区显示。
@@ -39,3 +39,5 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 - ask 接收会话 ID、Ask、AbortSignal、事件回调。api/sse 校验事件名、序号、追踪和轮次。已建立的流不重放。页面切库调用 select，切换身份调用 reset。调用方停止时使用 AbortController.abort()，收到 AbortError 后不得推断服务端已保存 STOPPED。
 - Vitest 使用模拟 Fetch。P7-02 使用 Chrome、真实 FastAPI 路由和内存 MongoDB 替身做管理员与员工双账号冒烟。远程服务上的权限回归在 P8 记录。
 - P7-03 浏览器冒烟使用真实 FastAPI 路由、内存 MongoDB 和虚构资料，覆盖建库、编辑、多文件提交、去重、取消、删除、切片分页、PDF 翻页与下载、图表和只读权限。真实解析、VLM 和 Neo4j 的联动验收见 [验收记录](../docs/ACCEPTANCE.md)。
+- 知识库管理员和系统管理员可在 `/experiments` 选择可管理的库。单次实验可配置通道、HyDE、Rerank、TopK 和 RRF k。展开通道可核对原文、图谱边和失败原因。融合表并列显示同一候选集的两个名次，展开融合分可查看逐路贡献。
+- 对比 HyDE 开关会用相同问题和配置运行两次。结果页显示各次 Trace ID、最终来源的交集及各自独有的来源数。可从问答输入进入实验台，也可将实验问题带回问答输入框。实验模式、选库和联网开关均保留在实验页面内。

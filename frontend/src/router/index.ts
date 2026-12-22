@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Preview from '../views/Preview.vue'
-import Entry from '../views/Entry.vue'
 import Chat from '../views/Chat.vue'
+import Experiments from '../views/Experiments.vue'
 import Login from '../views/Login.vue'
 import Profile from '../views/Profile.vue'
 import Knowledge from '../views/Knowledge.vue'
@@ -12,7 +12,7 @@ import { protect } from './guard'
 export const pages = [
   { path: '/chat', title: '智能问答', component: Chat },
   { path: '/knowledge', title: '知识库', component: Knowledge },
-  { path: '/experiments', title: '检索实验台', component: Entry },
+  { path: '/experiments', title: '检索实验台', component: Experiments },
   { path: '/admin', title: '系统管理', component: Admin },
   { path: '/profile', title: '个人中心', component: Profile },
 ]

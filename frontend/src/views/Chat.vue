@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { PAGE_SIZE } from '../api/admin'
 import { historyCitation, type Citation, type Conversation } from '../api/conversations'
 import ChatAnswer from '../components/chat/ChatAnswer.vue'
@@ -9,10 +10,14 @@ import { useChatWorkspace } from '../components/chat/useChatWorkspace'
 import LibraryPicker from '../components/knowledge/LibraryPicker.vue'
 import SourceEvidence from '../components/knowledge/SourceEvidence.vue'
 import WorkPagination from '../components/WorkPagination.vue'
+import { allowed } from '../router/guard'
 import '../styles/chat.css'
 
 const chat = useChatWorkspace()
 const { session, current, libraries, error, loadingLibraries, live, running, busy } = chat
+const router = useRouter()
+const initialQuestion = session.takeQuestion('/chat')
+const canExperiment = computed(() => allowed('/experiments', session.current?.user.role))
 const { items: conversations, offset: historyOffset, total: historyTotal, loading: historyLoading, error: historyError } = chat.conversations
 const { items: turns, offset, total, loading, error: turnsError } = chat.turns
 const historyOpen = ref(!window.matchMedia('(max-width: 950px)').matches)
@@ -45,6 +50,11 @@ function refresh() {
 function setTurnPage(page: number) {
   source.value = undefined
   void chat.turns.load(page)
+}
+
+function experiment(question: string) {
+  session.carryQuestion('/experiments', question)
+  void router.push('/experiments')
 }
 </script>
 
@@ -93,7 +103,8 @@ function setTurnPage(page: number) {
             @source="showSource($event, saved?.kb_ids ?? [...session.scope], live.id)" />
         </div>
         <ChatComposer :kb-ids="session.scope" :loading="loadingLibraries" :busy="busy"
-          :running="live?.status === 'STREAMING'" @send="chat.send" @stop="chat.stop" />
+          :running="live?.status === 'STREAMING'" :initial-question="initialQuestion" :can-experiment="canExperiment"
+          @send="chat.send" @stop="chat.stop" @experiment="experiment" />
       </section>
       <aside id="chat-sources" v-if="sourceOpen" class="chat-side chat-source-panel">
         <div class="section-heading">

@@ -2,9 +2,12 @@
 import { ref } from 'vue'
 import type { Ask } from '../../types/api'
 
-const props = defineProps<{ busy: boolean; running: boolean; kbIds: readonly string[]; loading: boolean }>()
-const emit = defineEmits<{ send: [body: Ask, accepted: () => void]; stop: [] }>()
-const question = ref('')
+const props = defineProps<{
+  busy: boolean; running: boolean; kbIds: readonly string[]; loading: boolean
+  initialQuestion?: string; canExperiment?: boolean
+}>()
+const emit = defineEmits<{ send: [body: Ask, accepted: () => void]; stop: []; experiment: [question: string] }>()
+const question = ref(props.initialQuestion ?? '')
 const mode = ref<NonNullable<Ask['mode']>>('smart')
 const web = ref(false)
 
@@ -36,7 +39,11 @@ function enter(event: KeyboardEvent) {
         <label><input v-model="web" type="checkbox" :disabled="busy">允许本轮联网</label>
       </div>
       <button v-if="running" type="button" class="action danger" @click="emit('stop')">停止生成</button>
-      <button v-else type="submit" class="action primary" :disabled="busy || loading || !kbIds.length || !question.trim()">发送</button>
+      <div v-else class="chat-options">
+        <button v-if="canExperiment" type="button" class="action" :disabled="busy || !question.trim()"
+          @click="emit('experiment', question)">在实验台检查</button>
+        <button type="submit" class="action primary" :disabled="busy || loading || !kbIds.length || !question.trim()">发送</button>
+      </div>
     </div>
   </form>
 </template>
