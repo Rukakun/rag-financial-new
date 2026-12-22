@@ -18,6 +18,12 @@ uv run --locked --offline pytest -q tests/unit/test_query_skeleton.py
 
 单节点预期输出一条属于 `demo-doc` 的样例证据。流程命令依次打印三条路径的节点产物。所有正文来自模块内的虚构样例。范围由调用方用文档标识预设。
 
+## 在线查询计划
+
+[plan.py](plan.py) 声明本轮配置、授权服务与查询理解产物。A 的 understand 一次提取意图、实体、提问年份和改写。B 的 enhance 仅在 smart 且选择 Dense 时追加改写和最多三条分析子查询。HyDE 可单独开启或关闭，生成异常保留原问题。提示词在 prompts/query，模型复用原有 LLM_DEFAULT_MODEL。
+
+用 `uv run --locked --offline pytest -q tests/unit/test_query_plan.py` 检查年份偏移、扩展上限和生成失败。
+
 ## 真实 TXT 问答
 
 先用入库命令发布文档，再在项目根目录运行以下命令。
