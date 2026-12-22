@@ -48,7 +48,6 @@ uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.in
 ```powershell
 uv run --locked --offline --directory backend python -X utf8 -m app.cli.ingest_txt `
   --file "$PWD/runtime/p2-01/icbc-2024-p13.txt" `
-  --env-file "D:/ai_study/rag-knowledge/.env" `
   --kb-id p203-acceptance --document-id icbc-2024-p13 --verify-only
 ```
 

@@ -1,6 +1,5 @@
 """组装本机单进程 FastAPI 服务。"""
 
-import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Event, Lock, RLock, Thread
@@ -153,8 +152,7 @@ def initialize_admin(accounts: Accounts, bootstrap: tuple[str, str] | None) -> N
 
 def application() -> FastAPI:
     """为 uvicorn 工厂加载远程 MongoDB 及本地凭据配置。"""
-    filename = os.environ.get("RAG_DEMO_ENV_FILE")
-    config = load_config(PROJECT_ROOT / "configs/demo.yaml", Path(filename) if filename else None)
+    config = load_config(PROJECT_ROOT / "configs/demo.yaml")
     env = config.environment
     client = MongoClient(env["MONGO_URL"], timeoutMS=int(config.timeout_seconds * 1000))
     db = client.get_database(env["MONGO_DB_NAME"], write_concern=WriteConcern(w="majority"))

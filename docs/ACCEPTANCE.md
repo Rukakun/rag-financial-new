@@ -209,6 +209,10 @@ AT-08 另试将保留页码的同一隔离样本交给 MinerU API，B 节点以 
 
 清理后逐任务核对三份样本的发布记录、切片、向量集合与图谱关系均已移除。两次运行分别删除 11 和 12 个临时 MongoDB 集合，并清理上传目录和独立 Chrome 配置目录。
 
+## P8-04 默认环境文件
+
+2026-12-22，从 backend 目录运行 `python -X utf8 -m app.cli.check_dependencies`，未指定环境文件。Trace ID `013b0f9b6faf44ea979ea1a3ed5c3269`，8/8 通过。LLM 和 Embedding 完成合成请求，其余六项仅验证 TCP 连通性。
+
 ## P8-03 冷启动
 
 2026-12-22，基线 0d410ef。依赖探测 Trace ID `e154005784554760a0fab217075ee32d`，8/8 通过。LLM 与 Embedding 使用合成请求，MongoDB、Milvus、Neo4j、MinerU、MinIO 和 MCP 仅检查 TCP。

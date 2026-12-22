@@ -3,13 +3,40 @@
 import logging
 
 import httpx
+import pytest
 
 from app.cli.check_dependencies import check_endpoint, check_model, report
 from app.config import DemoConfig, PROJECT_ROOT, load_config
 
 
+@pytest.fixture(autouse=True)
+def isolate_env(tmp_path, monkeypatch):
+    """测试不能读取开发机的真实凭据。"""
+    monkeypatch.setattr("app.config.PROJECT_ROOT", tmp_path)
+    monkeypatch.delenv("RAG_DEMO_ENV_FILE", raising=False)
+    monkeypatch.delenv("PROBE_FILE_ONLY", raising=False)
+
+
+def test_project_env_and_overrides(tmp_path, monkeypatch):
+    config = PROJECT_ROOT / "configs/demo.yaml"
+    nested = tmp_path / "backend"
+    nested.mkdir()
+    monkeypatch.chdir(nested)
+    (tmp_path / ".env").write_text("PROBE_FILE_ONLY=root", encoding="utf-8-sig")
+    assert load_config(config).environment["PROBE_FILE_ONLY"] == "root"
+    override = tmp_path / "alternate.env"
+    monkeypatch.setenv("RAG_DEMO_ENV_FILE", str(override))
+    with pytest.raises(FileNotFoundError):
+        load_config(config)
+    override.write_text("PROBE_OTHER=alternate", encoding="utf-8")
+    selected = load_config(config).environment
+    assert selected["PROBE_OTHER"] == "alternate"
+    assert "PROBE_FILE_ONLY" not in selected
+    assert load_config(config, tmp_path / ".env").environment["PROBE_FILE_ONLY"] == "root"
+
+
 def test_explicit_env_file_does_not_modify_process_env(tmp_path, monkeypatch):
-    env_file = tmp_path / ".env"
+    env_file = tmp_path / "explicit.env"
     env_file.write_text("PROBE_TEST_VALUE=file\nPROBE_FILE_ONLY=local\n", encoding="utf-8")
     monkeypatch.setenv("PROBE_TEST_VALUE", "process")
     monkeypatch.delenv("PROBE_FILE_ONLY", raising=False)

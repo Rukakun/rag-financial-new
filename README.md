@@ -6,7 +6,11 @@
 
 准备 Python 3.11、uv、Node 20.20.2 和 npm 10。以下两个 PowerShell 窗口均从仓库根目录开始。先确认远程依赖可用，首次安装需要联网。
 
-统一维护本机 `D:/ai_study/rag-knowledge/.env`（其他机器替换为自己的绝对路径）。`OPENAI_API_BASE` 是兼容 API 的基础地址，`LLM_DEFAULT_MODEL` 是模型名，`OPENAI_API_KEY_ALI` 是密钥。Embedding 共用地址和密钥，模型由 `EMBEDDING_MODEL` 指定。进程变量优先，修改配置后重启后端。不要提交环境文件。
+首次使用时在根目录执行 `Copy-Item .env.example .env`（已有文件请跳过），按[模板](.env.example)填写。使用前端时保留 `AUTH_ORIGIN=http://127.0.0.1:5173`。
+
+后端和命令行默认读取仓库根目录的 `.env`，与工作目录无关。可用命令行 `--env-file` 或进程变量 `RAG_DEMO_ENV_FILE` 另选文件，前者优先。另选文件不会合并默认文件。默认文件缺失时仍可使用进程变量，显式文件缺失会报错。
+
+`OPENAI_API_BASE` 是兼容 API 的基础地址，`LLM_DEFAULT_MODEL` 是模型名，`OPENAI_API_KEY_ALI` 是密钥。Embedding 共用地址和密钥，模型由 `EMBEDDING_MODEL` 指定。进程变量优先，修改配置后重启后端。不要提交环境文件。
 
 按下方「真实服务回归」配置编码与重排。设置 `MONGO_URL`、独立演示库 `MONGO_DB_NAME`、`MILVUS_URL` 及[相关依赖](backend/app/api/README.md)。在本地文件或后端进程中提供随机生成且固定的 `AUTH_JWT_SECRET`（至少 32 字节）。空库首次启动还需 `AUTH_BOOTSTRAP_USERNAME`、`AUTH_BOOTSTRAP_PASSWORD`（12～128 字符），确认管理员可登录后移除这两项。
 
@@ -14,9 +18,7 @@
 
 ```powershell
 uv sync --locked
-$env:RAG_DEMO_ENV_FILE = 'D:/ai_study/rag-knowledge/.env'
-$env:AUTH_ORIGIN = 'http://127.0.0.1:5173'
-uv run --locked --directory backend python -X utf8 -m app.cli.check_dependencies --env-file $env:RAG_DEMO_ENV_FILE
+uv run --locked --directory backend python -X utf8 -m app.cli.check_dependencies
 uv run --locked --directory backend uvicorn app.api.main:application --factory --host 127.0.0.1 --port 8000 --workers 1
 ```
 
@@ -80,10 +82,10 @@ uv 根据 `.python-version` 选择 Python，并按 `uv.lock` 同步项目的 `.v
 
 ## 远程依赖探测
 
-远程服务已部署时可直接复用环境文件。以下命令从仓库根目录运行，按需要替换本机路径。进程环境覆盖显式传入的环境文件，探测日志使用服务名、配置变量名、状态、耗时和 Trace ID。
+远程服务已部署时可直接复用环境文件。以下命令从仓库根目录运行。进程环境覆盖显式传入的环境文件，探测日志使用服务名、配置变量名、状态、耗时和 Trace ID。
 
 ```powershell
-uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_dependencies --env-file 'D:/ai_study/rag-knowledge/.env'
+uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_dependencies
 ```
 
 LLM 和 Embedding 使用合成提示做 API 调用。数据库、MinerU、MinIO 和 MCP 当前检查 TCP 连通性，服务认证与读写在对应任务验证。退出码 0 表示各项探测均达到各自目标，1 表示至少一项未配置或未达到目标，2 表示配置文件无法加载。Neo4j 地址通过 `NEO4J_URI` 提供。
@@ -93,7 +95,7 @@ LLM 和 Embedding 使用合成提示做 API 调用。数据库、MinerU、MinIO 
 远程数据库读写探测会写入合成数据并清理临时资源，从仓库根目录运行。
 
 ```powershell
-uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_database_io --env-file 'D:/ai_study/rag-knowledge/.env'
+uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_database_io
 ```
 
 MongoDB 读取 `MONGO_URL` 和 `MONGO_DB_NAME`，Milvus 读取 `MILVUS_URL` 和可选的 `MILVUS_TOKEN`，Neo4j 读取 `NEO4J_URI`、`NEO4J_USER`、`NEO4J_PASSWORD` 和可选的 `NEO4J_DATABASE`。裸 Neo4j 地址按 Bolt 直连。三项写入、验证和清理全部通过时返回 0，任一失败返回 1，配置文件加载失败返回 2。清理失败可通过日志的 `probe_id` 定位对应临时资源。

@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P8-03 已完成应用冷启动、自动化排练与[交接](HANDOVER.md)。AT-01～12、PT-01～08 已通过，BT-06 的 GPU 对照待部署。逐项结果见[验收记录](ACCEPTANCE.md)。
+**当前阶段**　P8-04 已统一加载项目根目录环境文件。冷启动与排练见[交接](HANDOVER.md)。AT-01～12、PT-01～08 已通过，BT-06 的 GPU 对照待部署。逐项结果见[验收记录](ACCEPTANCE.md)。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -129,6 +129,7 @@ uv run --locked --offline ruff check backend tests
 | P8-01 | 完成（GPU 对照待部署） | 真实服务、异常与边界回归 | [回归结果](#p8-01-回归结果) |
 | P8-02 | 完成 | 多账号权限回归，包含直调、撤权和模型输入 | [PT-01～08 逐项通过](ACCEPTANCE.md#p8-02-权限回归) |
 | P8-03 | 完成 | 冷启动、演示排练、交接与已知限制 | [启动](../README.md) · [排练范围与限制](HANDOVER.md) · [实测](ACCEPTANCE.md#p8-03-冷启动) |
+| P8-04 | 完成 | 项目独立环境配置 | [配置模板](../.env.example) · [加载顺序](../README.md#冷启动真实应用) · API 和 CLI 共用配置 |
 
 ## P8-01 回归结果
 

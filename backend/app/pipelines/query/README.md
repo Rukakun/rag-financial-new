@@ -29,7 +29,7 @@ uv run --locked --offline pytest -q tests/unit/test_query_skeleton.py
 先用入库命令发布文档，再在项目根目录运行以下命令。
 
 ```powershell
-uv run --locked --directory backend python -X utf8 -m app.cli.query_txt --env-file D:/ai_study/rag-knowledge/.env --kb-id demo --question "工商银行 2024 年归属于母公司股东的净利润是多少？"
+uv run --locked --directory backend python -X utf8 -m app.cli.query_txt --kb-id demo --question "工商银行 2024 年归属于母公司股东的净利润是多少？"
 ```
 
 `repositories/txt_search.py` 只搜索选定库的 READY 发布索引，核对任务、文档及切片键后回读正文。`txt_answer.py` 让模型选择原文行范围，由服务端重建摘录和编号，并校验摘录是否包含问题要求的年份。结果定位到 TXT 切片及其行范围。此命令供本机操作者验收。
