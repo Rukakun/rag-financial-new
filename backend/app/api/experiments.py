@@ -1,6 +1,6 @@
 """在后端授权范围内执行问答或管理实验。"""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Annotated
 
 from fastapi import APIRouter, Request
@@ -65,7 +65,8 @@ def bind_services(app, identity, initial):
     return Services(initial, check, search.index, model, graph_enabled)
 
 
-def execute(request, identity, payload, experiment):
+def execute(request, identity, payload, experiment, history=(), *, locked=False):
+    """在授权范围内执行流程；会话问答由调用方传入记忆并持有前台名额。"""
     app = request.app.state
     request.state.audit_objects = payload.kb_ids.copy()
     if len(set(payload.kb_ids)) != len(payload.kb_ids):
@@ -78,10 +79,10 @@ def execute(request, identity, payload, experiment):
     services = bind_services(app, identity, scope)
     if payload.web:
         request.state.audit_objects.append("web")
-    with foreground(app):
+    with foreground(app) if not locked else nullcontext():
         try:
-            result = live_graph.invoke({"question": payload.question, "options": payload,
-                                        "experiment": experiment, "services": services})
+            result = live_graph.invoke({"question": payload.question, "options": payload, "experiment": experiment,
+                                        "services": services, "history": history})
             services.check()
             return result
         except AccessInterrupted as error:

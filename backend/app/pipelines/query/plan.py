@@ -7,6 +7,7 @@ from typing import Literal, TypedDict
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.adapters.ingest_model import IngestModel
+from app.repositories.conversations import Turn
 from app.repositories.txt_index import TxtIndex
 from app.security.access_scope import AccessScope
 
@@ -61,5 +62,6 @@ class PlanState(TypedDict):
     options: Options  # 本次选项
     services: Services  # 后端注入
     experiment: bool  # 实验在排序后结束
+    history: tuple[Turn, ...]  # 本人最近三轮有效记忆，实验为空
     understanding: Understanding  # A、B 产物
     node_ms: dict[str, float]  # 各节点墙钟时间

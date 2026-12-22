@@ -22,6 +22,7 @@ ACTIONS = frozenset({
     "read_chunks", "query_documents", "list_events", "list_users", "list_groups",
     "create_library", "update_library", "delete_library", "upload_document", "get_task", "cancel_task",
     "delete_document", "read_original", "read_asset", "run_experiment",
+    "create_conversation", "list_conversations", "list_turns", "delete_conversation",
 })
 
 

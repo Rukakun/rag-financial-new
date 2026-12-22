@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P5 已接入问答 A–E 节点。远程 Milvus 和百炼线上重排已恢复实测，见[实测记录](ACCEPTANCE.md#p5-02-与-p5-03-实测)。原文可用 `git show cf2b582:TASKS.md` 查看。
+**当前阶段**　P6-01 已接入本人会话、轮次来源依赖和三轮记忆。P5 的问答 A–E 节点与实验保持不变。远程 Milvus 和百炼线上重排已恢复实测，见[实测记录](ACCEPTANCE.md#p5-02-与-p5-03-实测)。原文可用 `git show cf2b582:TASKS.md` 查看。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -53,6 +53,25 @@ try {
 
 Python 3.11 下锁定 LangGraph 1.3.5。离线运行通过 9 项测试和 15 个子测试，Ruff、独立召回节点和三条流程冒烟通过。问答节点使用虚构样例。P2-01 优先从本机的 `金融知识库_汇总/官方文档/02_periodic_reports` 筛选一份来源和使用条件明确的年报，供后续运行真实入库链路。命令见[问答流程](../backend/app/pipelines/query/README.md)。
 
+## 已完成任务卡 · P6-01 本人会话、三轮记忆和失权依赖
+
+**目标**　本人会话与轮次持久化、三轮记忆选取，以及撤权或删除来源后的历史与记忆处理。SSE、停止、在途撤权与重启遗留状态留给 P6-03。
+
+**新增文件**　`backend/app/repositories/conversations.py`、`backend/app/security/conversation_access.py`、`backend/app/pipelines/query/memory.py`、`backend/app/api/conversations.py` 和 `tests/unit/test_conversations_api.py`。`POST /query/txt` 增加可选 `conversation_id`。
+
+**状态与风险**　轮次记录问题、回答、状态、选库、实际送入模型的全部本地来源、记忆依赖轮次和 Trace ID。记忆只取最近连续、已完成、来源有效且库集合相同的最多 3 轮，遇到第一个不满足条件的轮次即截断。来源被删除时引用标记 `available=false` 并排除记忆；失权时隐藏整轮、引用和标题，并连带隐藏依赖它的轮次。会话问答仅在 `mode=fast` 或 `smart` 下可用，省略 mode 时传 `conversation_id` 返回 422。网页来源本轮不落轮次。指代补全后的问题同时用于召回、重排和选证。
+
+**验证命令**　在项目根目录打开 PowerShell。
+
+```powershell
+uv run --locked --offline pytest -q tests/unit/test_conversations_api.py tests/unit/test_protected_txt_api.py tests/unit/test_query_plan.py
+uv run --locked --offline ruff check backend tests
+```
+
+**通过条件**　会话与轮次只对本人开放；记忆按连续性、状态、来源有效性和库集合筛选；删除来源与撤权在历史和记忆中表现不同；活动生成期间删除返回 409。
+
+**实测结果**　5 项会话测试通过，全量 51 项测试与 15 个子测试通过，Ruff 与问答流程冒烟通过。测试使用内存 MongoDB 及模拟检索与模型替身，未做真实服务调用，因此 AT-08、AT-10、PT-06、PT-07 仍待 P6-03 的 SSE 入口实测。
+
 ## 阶段计划
 
 每行列出交付目标。多节点目标按节点拆卡，首轮只生成离线骨架。完成时补充可复现证据和状态。状态使用待确认、待办、进行中、受阻、完成。阶段依次推进，服务受阻时优先做同阶段可独立验证的工作。
@@ -79,7 +98,7 @@ Python 3.11 下锁定 LangGraph 1.3.5。离线运行通过 9 项测试和 15 个
 | P5-01 | 完成 | 查询理解、改写、按需扩展和 HyDE | DM-06，AT-05，BT-08 |
 | P5-02 | 完成 | 三路本地召回、图谱路径与真实 MCP，分别测试 | DM-07～08，AT-04～07，BT-03，PT-05 |
 | P5-03 | 完成 | RRF、重排、邻接证据与实验接口 | DM-07、11，SP-05～06，BT-05～06 |
-| P6-01 | 待办 | 本人会话、三轮记忆和失权依赖 | DM-10，AT-08、10，PT-06～07 |
+| P6-01 | 完成 | 本人会话、三轮记忆和失权依赖 | DM-10，AT-08、10，PT-06～07 |
 | P6-02 | 待办 | 有据回答、澄清、拒答、引用校验 | DM-09，AT-08～09，BT-08 |
 | P6-03 | 待办 | SSE、停止、故障降级、在途撤权与终态 | SP-09，AT-12，BT-04，PT-06、08 |
 | P6-04 | 待办 | 导出 OpenAPI，逐操作检查响应、鉴权、追踪头和错误 | 覆盖原 20 项及 SP-12 新增接口 |

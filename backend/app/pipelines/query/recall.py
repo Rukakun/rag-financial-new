@@ -56,7 +56,7 @@ def encode(services, kind, texts):
 
 def queries(state):
     plan = state["understanding"]
-    texts = {"dense.raw": state["question"]}
+    texts = {"dense.raw": plan.resolved}
     if "dense" in state["options"].channels:
         if plan.rewrite:
             texts["dense.rewrite"] = plan.rewrite
@@ -70,6 +70,7 @@ def queries(state):
 def schedule_vectors(pool, jobs, state, rows):
     options, services = state["options"], state["services"]
     texts = queries(state)
+    question = state["understanding"].resolved
     hybrid = [row for row in rows if row.index_kind == "bge_m3"]
     batches = {}
     if hybrid and {"dense", "sparse"}.intersection(options.channels):
@@ -93,7 +94,7 @@ def schedule_vectors(pool, jobs, state, rows):
         jobs["sparse.raw"] = pool.submit(attempt, run, "sparse", 0, options.top_k.sparse)
     if "bm25" in options.channels:
         jobs["bm25.raw"] = pool.submit(attempt, vector_hits, services, hybrid, "bm25",
-                                        state["question"], options.top_k.bm25)
+                                        question, options.top_k.bm25)
 
 
 def retrieve(state: PlanState):
@@ -110,7 +111,7 @@ def retrieve(state: PlanState):
     with ThreadPoolExecutor(max_workers=10) as pool:
         if options.web and "web" in options.channels:
             services.check()
-            jobs["web.search"] = pool.submit(attempt, web_hits, services.index.config, state["question"])
+            jobs["web.search"] = pool.submit(attempt, web_hits, services.index.config, plan.resolved)
         if "graph" in options.channels:
             if plan.entities:
                 edges = verified_edges(services, rows, plan.years)

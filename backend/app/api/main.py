@@ -15,13 +15,14 @@ from app.adapters.ingest_model import IngestModel
 from app.config import PROJECT_ROOT, load_config
 from app.pipelines.ingest.worker import consume
 from app.repositories.accounts import Account, Accounts
+from app.repositories.conversations import Conversations
 from app.repositories.ingest_tasks import IngestTasks
 from app.repositories.permissions import Permissions
 from app.repositories.txt_index import TxtIndex
 from app.repositories.txt_search import TxtSearch
 from app.security.session_service import PASSWORDS, Identity, InvalidCredentials, Sessions
 from . import experiments
-from . import audit, auth, document_files, groups, ingest_deletions, ingest_tasks, knowledge_bases, permissions, txt_documents, txt_query, users
+from . import audit, auth, conversations, document_files, groups, ingest_deletions, ingest_tasks, knowledge_bases, permissions, txt_documents, txt_query, users
 from .contracts import ApiError, install_contracts
 
 
@@ -46,6 +47,7 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
             tasks = app.state.ingest_tasks
             tasks.initialize()
             tasks.recover(app.state.permissions.publications)
+            app.state.conversations.initialize()
             if start_worker:
                 worker = Thread(target=consume, args=(app.state, stop), daemon=True)
                 worker.start()
@@ -68,6 +70,8 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
     app.state.query_lock = Lock()
     app.state.txt_services = txt_services
     app.state.ingest_tasks = IngestTasks(db)
+    app.state.conversations = Conversations(db)
+    app.state.active_conversation = None
     app.state.ingest_write_lock = RLock()
     app.state.ingest_wakeup = Event()
     app.state.upload_root = upload_root or PROJECT_ROOT / "runtime/uploads"
@@ -99,7 +103,7 @@ def install_routes(app: FastAPI) -> None:
     """注册身份、授权管理和受保护的 TXT 入口。"""
     install_contracts(app)
     audit.install_audit(app)
-    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, experiments, knowledge_bases, ingest_tasks, document_files, ingest_deletions):
+    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, experiments, conversations, knowledge_bases, ingest_tasks, document_files, ingest_deletions):
         app.include_router(module.router, prefix="/api/v1")
 
     @app.get("/api/v1/health")

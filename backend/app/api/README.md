@@ -22,7 +22,7 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 - `POST /api/v1/query/txt` 接受 `kb_ids` 和 `question`，返回 JSON 答案、引用及 Trace ID。模型与向量服务沿用 TXT 入库的配置。生成期间失权返回 `ACCESS_REVOKED`，答案和引用不交付。
 - `GET /api/v1/audit-events` 仅系统管理员可读，支持 `user_id`、`action`、`trace_id`、`since`、`until` 和分页。
 
-本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。实验、会话历史及 SSE 随后续功能卡提供并接入相同授权规则。
+本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。实验与会话历史已接入相同授权规则，SSE 随后续功能卡提供。
 
 ## 上传与加工
 
@@ -45,3 +45,16 @@ PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<�
 `POST /api/v1/query/txt` 增加 mode=fast 或 smart，使用多路检索和原文选证。省略 mode 使用原 Dense 路径。实验与问答共享单进程前台名额。
 
 BGE_PYTHON 指向已安装 FlagEmbedding 的 Python。MCP_PYTHON 和 RERANK_PYTHON 默认复用它，分别需要 mcp 和 dashscope。联网读取 MCP_DASHSCOPE_BASE_URL 和 OPENAI_API_KEY_ALI。线上重排使用百炼 `OPENAI_API_KEY_ALI`，本 Demo 验证的配置为 `TEXT_RERANK_MODEL=qwen3.7-text-rerank`。设置 RERANK_PROVIDER=local 时改用本地 BGE_RERANKER_LARGE 权重目录。
+
+## P6 会话与记忆
+
+会话与轮次存入 `rag_demo_conversations` 和 `rag_demo_turns`，全部接口按 `user_id + conversation_id` 联合查询，非本人一律返回 404。
+
+- `POST /api/v1/conversations` 传入 `kb_ids` 创建会话，要求全部选库可读，重复库标识返回 422。
+- `GET /api/v1/conversations` 按最近更新时间倒序分页返回本人会话。
+- `GET /api/v1/conversations/{conversation_id}/turns` 先按当前权限隐藏失权轮次再分页，`total` 为过滤后的数量。
+- `DELETE /api/v1/conversations/{conversation_id}` 删除会话及全部轮次，该会话正在生成回答时返回 409。
+
+`POST /api/v1/query/txt` 增加可选 `conversation_id`，仅与 `mode=fast` 或 `mode=smart` 同时使用，省略 mode 时返回 422。带会话提问会先取本人最近连续三轮作为记忆注入理解节点，补全后的独立问题同时驱动召回、重排与选证；每轮落库记录实际送入模型的本地来源和记忆依赖。
+
+读历史时按当前权限复核：来源文档已删除时该引用 `available` 为 false，轮次保留；来源或记忆依赖失权时整轮隐藏，依赖它的后续轮次一并隐藏，会话标题回退为“新建对话”。生成期间失权返回 `ACCESS_REVOKED`，该轮记为 `FAILED`。测试运行 `uv run --locked pytest -q tests/unit/test_conversations_api.py`。

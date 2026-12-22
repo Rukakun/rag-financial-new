@@ -15,7 +15,7 @@ def rank(state: LiveState):
         services.check()
         try:
             texts = [sources[row.key].text for row in ranking]
-            apply_scores(ranking, rerank(services.index.config, state["question"], texts))
+            apply_scores(ranking, rerank(services.index.config, state["understanding"].resolved, texts))
             status = "ok"
         except Exception:
             status = "failed"

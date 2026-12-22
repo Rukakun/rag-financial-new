@@ -13,7 +13,7 @@ def answer(state: LiveState):
     if plan.clarify:
         return {"answer": TxtAnswer("请补充需要查询的主体、年份或指标。")}
     evidence = tuple(hit.locator for hit in state["selected"] if hit.locator)
-    return {"answer": select_answer(state["question"], evidence, services.model, services.check)}
+    return {"answer": select_answer(plan.resolved, evidence, services.model, services.check)}
 
 
 def process(state: QueryState) -> QueryUpdate:

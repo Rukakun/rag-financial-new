@@ -8,17 +8,19 @@ from ..state import QueryState, QueryUpdate, demo_input, Intent
 
 
 def understand(state: PlanState):
-    """没有会话历史时保留原问，模型故障仍允许普通召回。"""
+    """结合最近三轮记忆补全指代，模型故障仍允许普通召回。"""
     services = state["services"]
     question = state["question"]
+    history = state.get("history", ())
     services.check()
     try:
-        result = Understanding.model_validate_json(complete(services.model, question, "understand"))
+        result = Understanding.model_validate_json(complete(services.model, question, "understand", history))
     except (ValueError, RuntimeError, LookupError, TypeError):
         result = Understanding(intent="KNOWLEDGE", degraded=True)
-    result.resolved = question
-    result.years = sorted({int(year) for year in YEAR.findall(question)})
-    result.entities = list(dict.fromkeys(e for e in result.entities if e.strip() and e in question))[:12]
+    if not history or not result.resolved.strip():
+        result.resolved = question
+    result.years = sorted({int(year) for year in YEAR.findall(result.resolved)})
+    result.entities = list(dict.fromkeys(e for e in result.entities if e.strip() and e in result.resolved))[:12]
     result.hyde = ""
     result.hyde_status = "skipped"
     return {"understanding": result}

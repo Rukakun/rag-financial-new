@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。原 graph.py 运行离线样例。远程三路召回与本地重排待补验。环境初始化见 [README](README.md)。
+**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。P6-01 已接入本人会话、轮次来源依赖和三轮记忆，见 [memory.py](backend/app/pipelines/query/memory.py)。原 graph.py 运行离线样例。远程三路召回与本地重排待补验。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
@@ -24,9 +24,9 @@ backend/app/pipelines/ingest/
 backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
 backend/app/cli/               # 本地依赖探测
 backend/app/api/               # API 契约、身份、上传、任务与删除路由
-backend/app/security/          # 凭据签发、实时会话核验和访问范围
+backend/app/security/          # 凭据签发、实时会话核验、访问范围和轮次可见性
 backend/app/adapters/          # 模型接口、数据库 SDK 与远程读写探测
-backend/app/repositories/      # 切片、向量、图谱和发布记录的读写
+backend/app/repositories/      # 切片、向量、图谱、发布记录和会话轮次的读写
 backend/app/config.py         # YAML 默认值与凭据来源
 backend/app/logging_setup.py  # 命令日志与 Trace ID
 configs/demo.yaml             # 可提交的探测默认值

@@ -11,7 +11,7 @@ def enhance(state: PlanState):
     """过滤重复改写和年份漂移，假设文本只交给专用召回列表。"""
     plan = state["understanding"].model_copy()
     options = state["options"]
-    question = state["question"]
+    question = plan.resolved
     enabled = "dense" in options.channels
     smart = enabled and options.mode == "smart"
     if not smart or plan.rewrite.strip() == question or set(YEAR.findall(plan.rewrite)) != set(YEAR.findall(question)):

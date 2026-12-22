@@ -40,4 +40,10 @@ uv run --locked --directory backend python -X utf8 -m app.cli.query_txt --env-fi
 
 [live_graph.py](live_graph.py) 编排同一组节点文件中的在线函数，类型见 [live_state.py](live_state.py)。C 通过 [recall.py](recall.py) 并行调度授权索引、图谱与可选 MCP。D 在 [ranking.py](ranking.py) 计算 RRF、还原重排位置和合并相邻来源。实验在 D 后返回，普通请求经 E 选取原文。调用说明见 [API](../../api/README.md#p5-检索)。
 
-从根目录运行 `uv run --locked --offline pytest -q tests/unit/test_query_retrieval.py tests/unit/test_protected_txt_api.py` 检查模拟召回、排序和权限边界。
+## 会话记忆与指代补全
+
+[memory.py](memory.py) 从本人会话中取最近连续、已完成、引用有效且库集合相同的三轮，状态变化或失权即截断。记忆由 [API](../../api/README.md#p6-会话与记忆) 注入 `history`，A 把历史与原问一起送模型，输出消解指代后的独立问题 `resolved`，并用 `resolved` 提取年份和实体。无历史或模型未给出 `resolved` 时回退原问，实验与无会话请求行为不变。
+
+`resolved` 贯通后续节点：B 的改写与 HyDE、C 的 Dense/BM25/联网召回、D 的重排和 E 的选证均基于补全后的问题。`adapters/query_model.py` 只送历史问题和截断到 600 字的答案。
+
+从根目录运行 `uv run --locked --offline pytest -q tests/unit/test_query_retrieval.py tests/unit/test_protected_txt_api.py tests/unit/test_conversations_api.py` 检查模拟召回、排序、权限边界和会话记忆。
