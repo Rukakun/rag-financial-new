@@ -1,6 +1,34 @@
 # 金融智能知识库 · V0.2
 
-本地多账号演示，演示资料限公开金融文档。当前支持真实 TXT 入库、带引用的问答和按账号授权读取。运行命令见[入库流程](backend/app/pipelines/ingest/README.md)、[问答流程](backend/app/pipelines/query/README.md)和[本机 API](backend/app/api/README.md)。
+本地多账号演示，演示资料限公开金融文档。支持多格式入库、引用回查、检索实验和按账号授权读取。见[现场排练与交接](docs/HANDOVER.md)。
+
+## 冷启动真实应用
+
+准备 Python 3.11、uv、Node 20.20.2 和 npm 10。以下两个 PowerShell 窗口均从仓库根目录开始。先确认远程依赖可用，首次安装需要联网。
+
+统一维护本机 `D:/ai_study/rag-knowledge/.env`（其他机器替换为自己的绝对路径）。`OPENAI_API_BASE` 是兼容 API 的基础地址，`LLM_DEFAULT_MODEL` 是模型名，`OPENAI_API_KEY_ALI` 是密钥。Embedding 共用地址和密钥，模型由 `EMBEDDING_MODEL` 指定。进程变量优先，修改配置后重启后端。不要提交环境文件。
+
+按下方「真实服务回归」配置编码与重排。设置 `MONGO_URL`、独立演示库 `MONGO_DB_NAME`、`MILVUS_URL` 及[相关依赖](backend/app/api/README.md)。在本地文件或后端进程中提供随机生成且固定的 `AUTH_JWT_SECRET`（至少 32 字节）。空库首次启动还需 `AUTH_BOOTSTRAP_USERNAME`、`AUTH_BOOTSTRAP_PASSWORD`（12～128 字符），确认管理员可登录后移除这两项。
+
+后端窗口先执行探测，检查输出中每项状态。
+
+```powershell
+uv sync --locked
+$env:RAG_DEMO_ENV_FILE = 'D:/ai_study/rag-knowledge/.env'
+$env:AUTH_ORIGIN = 'http://127.0.0.1:5173'
+uv run --locked --directory backend python -X utf8 -m app.cli.check_dependencies --env-file $env:RAG_DEMO_ENV_FILE
+uv run --locked --directory backend uvicorn app.api.main:application --factory --host 127.0.0.1 --port 8000 --workers 1
+```
+
+前端窗口确认健康检查成功后启动页面。
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+打开 [登录页](http://127.0.0.1:5173/login)，登录后刷新确认会话有效。根路径提供模拟预览。结束时在两个窗口分别按 Ctrl+C。
 
 ## 从这里开始
 

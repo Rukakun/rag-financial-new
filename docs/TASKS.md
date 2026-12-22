@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P8-02 多账号权限回归完成，AT-01～12、PT-01～08 通过，BT-06 的 GPU 对照待部署。下一张卡为 P8-03。逐项结果见[验收记录](ACCEPTANCE.md)。
+**当前阶段**　P8-03 已完成应用冷启动、自动化排练与[交接](HANDOVER.md)。AT-01～12、PT-01～08 已通过，BT-06 的 GPU 对照待部署。逐项结果见[验收记录](ACCEPTANCE.md)。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -128,7 +128,7 @@ uv run --locked --offline ruff check backend tests
 | P7-05 | 完成 | 检索实验台、对比视图与页面联动 | DM-11、SP-06 与 SP-10 的页面已接入。Chrome 使用真实 FastAPI 路由和内存替身验证 HyDE 开关对照、重排、两跳来源、Trace ID、页面联动和角色限制。远程通道与 PT-05 的真实服务回归在 P8 |
 | P8-01 | 完成（GPU 对照待部署） | 真实服务、异常与边界回归 | [回归结果](#p8-01-回归结果) |
 | P8-02 | 完成 | 多账号权限回归，包含直调、撤权和模型输入 | [PT-01～08 逐项通过](ACCEPTANCE.md#p8-02-权限回归) |
-| P8-03 | 待办 | 冷启动、演示排练、交接与已知限制 | README 能复现，验收证据齐备 |
+| P8-03 | 完成 | 冷启动、演示排练、交接与已知限制 | [启动](../README.md) · [排练范围与限制](HANDOVER.md) · [实测](ACCEPTANCE.md#p8-03-冷启动) |
 
 ## P8-01 回归结果
 

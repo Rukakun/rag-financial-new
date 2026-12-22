@@ -208,3 +208,9 @@ AT-08 另试将保留页码的同一隔离样本交给 MinerU API，B 节点以 
 | PT-08 | 禁用及重新启用后，旧访问与刷新凭据均返回 401，重新登录成功。按 Trace ID 在审计中核对账号变更与目标 ID，未见口令、凭据、原问题和样本标记。 | 禁用 `6ec46093dd104d308fdfc4f8161964f8` |
 
 清理后逐任务核对三份样本的发布记录、切片、向量集合与图谱关系均已移除。两次运行分别删除 11 和 12 个临时 MongoDB 集合，并清理上传目录和独立 Chrome 配置目录。
+
+## P8-03 冷启动
+
+2026-12-22，基线 0d410ef。依赖探测 Trace ID `e154005784554760a0fab217075ee32d`，8/8 通过。LLM 与 Embedding 使用合成请求，MongoDB、Milvus、Neo4j、MinerU、MinIO 和 MCP 仅检查 TCP。
+
+使用真实 MongoDB 随机空库、临时管理员与进程内随机签名密钥，TestClient 调用 application 工厂。首次启动和移除初始化账号密码后重新创建应用，健康检查与登录均返回 200。另用新空库启动 Uvicorn 和 Vite，经 5173 请求 /login、/api/v1/health 与 POST /api/v1/auth/login 均返回 200。进程已关闭，两次隔离库均已回查确认清理。页面仅验证 HTTP 响应，未执行浏览器交互。
