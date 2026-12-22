@@ -1,7 +1,6 @@
 """运行本机 BGE-M3 为检索文本生成 Dense 与 Sparse 编码。"""
 
 import json
-import subprocess
 import sys
 from dataclasses import dataclass
 from math import isfinite
@@ -29,14 +28,12 @@ class BgeEncoder:
                    (env.get("BGE_FP16") or "").lower() in {"1", "true"},
                    env.get("BGE_MODEL_ID") or "BAAI/bge-m3")
 
-    def encode(self, texts: list[str]):
+    def encode(self, texts: list[str], *, check=None):
+        from app.adapters.model_process import run_model_process
+
         payload = dict(weights=self.weights, device=self.device, fp16=self.fp16, texts=texts)
-        result = subprocess.run([self.python, str(Path(__file__).resolve())],
-                                input=json.dumps(payload), encoding="utf-8", capture_output=True,
-                                timeout=600, check=False)
-        if result.returncode:
-            raise RuntimeError("本机 BGE-M3 编码失败")
-        decoded = json.loads(result.stdout)
+        output = run_model_process([self.python, str(Path(__file__).resolve())], json.dumps(payload), 600, check)
+        decoded = json.loads(output)
         if len(decoded) != len(texts):
             raise ValueError("BGE-M3 编码数量不一致")
         return tuple(validate_row(row) for row in decoded)

@@ -23,6 +23,7 @@ from app.repositories.txt_search import TxtSearch
 from app.security.session_service import PASSWORDS, Identity, InvalidCredentials, Sessions
 from . import experiments
 from . import audit, auth, conversations, document_files, groups, ingest_deletions, ingest_tasks, knowledge_bases, permissions, txt_documents, txt_query, users
+from . import ask_stream
 from .contracts import ApiError, install_contracts
 
 
@@ -48,6 +49,7 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
             tasks.initialize()
             tasks.recover(app.state.permissions.publications)
             app.state.conversations.initialize()
+            app.state.conversations.recover()
             if start_worker:
                 worker = Thread(target=consume, args=(app.state, stop), daemon=True)
                 worker.start()
@@ -103,7 +105,7 @@ def install_routes(app: FastAPI) -> None:
     """注册身份、授权管理和受保护的 TXT 入口。"""
     install_contracts(app)
     audit.install_audit(app)
-    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, experiments, conversations, knowledge_bases, ingest_tasks, document_files, ingest_deletions):
+    for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, experiments, conversations, ask_stream, knowledge_bases, ingest_tasks, document_files, ingest_deletions):
         app.include_router(module.router, prefix="/api/v1")
 
     @app.get("/api/v1/health")

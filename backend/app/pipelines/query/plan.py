@@ -7,6 +7,7 @@ from typing import Literal, TypedDict
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.adapters.ingest_model import IngestModel
+from app.adapters.query_model import MeteredModel
 from app.repositories.conversations import Turn
 from app.repositories.txt_index import TxtIndex
 from app.security.access_scope import AccessScope
@@ -53,7 +54,7 @@ class Services:
     scope: AccessScope  # 本轮可见范围
     check: Callable[[], None]  # 实时复核
     index: TxtIndex  # 数据源
-    model: IngestModel  # 模型接口
+    model: IngestModel | MeteredModel  # 模型接口，流式问答使用带用量计量的转发
     graph_enabled: Callable[[str], bool]  # 库开关
 
 

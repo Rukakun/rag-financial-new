@@ -10,7 +10,7 @@ from .ingest_tasks import utc_now
 
 DEFAULT_TITLE = "新建对话"
 TITLE_LENGTH = 30
-TurnStatus = Literal["COMPLETED", "FAILED", "STOPPED"]
+TurnStatus = Literal["COMPLETED", "FAILED", "STOPPED", "STREAMING"]
 TurnKind = Literal["EVIDENCE", "PARTIAL", "NO_EVIDENCE", "CLARIFY", "CHAT"]
 
 
@@ -36,8 +36,8 @@ class Turn(BaseModel):
     conversation_id: str  # 所属会话
     question: str  # 用户原问题
     answer: str  # 回答正文
-    status: TurnStatus  # 完成、失败或已停止
-    kind: TurnKind = "EVIDENCE"  # 回答类型，历史轮次缺省视为有据
+    status: TurnStatus  # 生成中、完成、失败或已停止
+    kind: TurnKind | None = None  # 回答类型，未完成轮次为空
     kb_ids: list[str]  # 本轮选库
     sources: list[Source]  # 实际送入模型的全部本地来源
     cited: list[str]  # 回答引用编号对应的来源键
@@ -122,6 +122,16 @@ class Conversations:
             "title": row["question"][:TITLE_LENGTH], "title_turn_id": row["_id"]}})
         self.conversations.update_one(owner, {"$set": {"updated_at": row["created_at"]}})
         return _turn(row)
+
+    def finish_turn(self, user_id: str, turn_id: str, fields: dict) -> bool:
+        """写入本人轮次的终态、回答、来源与引用。"""
+        result = self.turns.update_one({"_id": turn_id, "user_id": user_id, "status": "STREAMING"},
+                                       {"$set": fields})
+        return result.matched_count == 1
+
+    def recover(self) -> None:
+        """重启前遗留的生成中轮次转为已停止。"""
+        self.turns.update_many({"status": "STREAMING"}, {"$set": {"status": "STOPPED"}})
 
     def delete(self, user_id: str, conversation_id: str) -> bool:
         """仅清理本人会话及其轮次，不触碰文档。"""

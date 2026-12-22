@@ -1,12 +1,13 @@
 """在独立模型环境运行百炼或本地 BGE 重排。"""
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 
-def rerank(config, query, documents):
+def rerank(config, query, documents, *, check=None):
+    from app.adapters.model_process import run_model_process
+
     env = config.environment
     local = env.get("RERANK_PROVIDER") == "local"
     payload = {"query": query, "documents": documents, "local": local}
@@ -19,9 +20,8 @@ def rerank(config, query, documents):
         payload.update(model=env["TEXT_RERANK_MODEL"], api_key=env["OPENAI_API_KEY_ALI"],
                        instruct=env.get("TEXT_RERANK_INSTRUCT") or "按问题与资料的相关程度排序")
     python = env.get("RERANK_PYTHON") or env.get("BGE_PYTHON") or sys.executable
-    result = subprocess.run([python, str(Path(__file__).resolve())], input=json.dumps(payload),
-                            encoding="utf8", capture_output=True, timeout=120, check=True)
-    return json.loads(result.stdout)
+    output = run_model_process([python, str(Path(__file__).resolve())], json.dumps(payload), 120, check)
+    return json.loads(output)
 
 
 def score(payload):

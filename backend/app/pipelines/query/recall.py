@@ -20,6 +20,10 @@ class AllFailed(Exception):
     """所有尝试过的证据通道都失败。"""
 
 
+class Cancelled(Exception):
+    """停止请求必须穿透所有单路降级。"""
+
+
 @dataclass(frozen=True)
 class RecallList:
     status: str  # 执行状态
@@ -28,15 +32,15 @@ class RecallList:
     elapsed_ms: float = 0  # 实际耗时
 
 
-def attempt(call, *args):
+def attempt(call, *args, **kwargs):
     start = perf_counter()
     try:
         unique = {}
-        for hit in call(*args):
+        for hit in call(*args, **kwargs):
             unique.setdefault(hit.key, hit)
         hits = tuple(replace(hit, rank=i) for i, hit in enumerate(unique.values(), 1))
         result = RecallList("ok", hits=hits) if hits else RecallList("empty", "NO_HITS")
-    except AccessInterrupted:
+    except (AccessInterrupted, Cancelled):
         raise
     except Exception as error:
         result = RecallList("failed", type(error).__name__)
@@ -49,7 +53,7 @@ def encode(services, kind, texts):
         encoder = BgeEncoder.configured(services.index.config)
         if not encoder:
             raise ValueError("缺少 BGE 配置")
-        return [(encoder.model_id, dense, sparse) for dense, sparse in encoder.encode(texts)]
+        return [(encoder.model_id, dense, sparse) for dense, sparse in encoder.encode(texts, check=services.check)]
     model = services.index.config.environment["EMBEDDING_MODEL"]
     return [(model, dense, ()) for dense in services.model.embed(texts)]
 
@@ -111,12 +115,15 @@ def retrieve(state: PlanState):
     with ThreadPoolExecutor(max_workers=10) as pool:
         if options.web and "web" in options.channels:
             services.check()
-            jobs["web.search"] = pool.submit(attempt, web_hits, services.index.config, plan.resolved)
+            jobs["web.search"] = pool.submit(attempt, web_hits, services.index.config, plan.resolved,
+                                             check=services.check)
         if "graph" in options.channels:
             if plan.entities:
-                edges = verified_edges(services, rows, plan.years)
-                jobs["graph.path"] = pool.submit(attempt, paths, edges, plan.entities,
-                                                options.graph_hops, options.top_k.graph)
+                def graph_hits():
+                    edges = verified_edges(services, rows, plan.years)
+                    return paths(edges, plan.entities, options.graph_hops, options.top_k.graph)
+
+                jobs["graph.path"] = pool.submit(attempt, graph_hits)
             else:
                 results["graph.path"] = RecallList("skipped", "NO_ENTITIES")
         schedule_vectors(pool, jobs, state, rows)

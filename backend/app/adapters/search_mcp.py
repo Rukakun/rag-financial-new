@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -37,8 +36,9 @@ def pages(value):
                 yield from pages(item)
 
 
-def web_hits(config, question):
+def web_hits(config, question, *, check=None):
     from pydantic import HttpUrl, ValidationError
+    from app.adapters.model_process import run_model_process
     from app.repositories.query_sources import Hit
 
     env = config.environment
@@ -46,11 +46,10 @@ def web_hits(config, question):
     if urlsplit(url).scheme != "https":
         raise ValueError("需要 HTTPS 搜索服务")
     payload = {"url": url, "token": env["OPENAI_API_KEY_ALI"], "query": question}
-    process = subprocess.run([env.get("MCP_PYTHON") or env.get("BGE_PYTHON") or sys.executable,
-                              str(Path(__file__).resolve())], input=json.dumps(payload), timeout=45,
-                             capture_output=True, encoding="utf8", check=True)
+    command = [env.get("MCP_PYTHON") or env.get("BGE_PYTHON") or sys.executable, str(Path(__file__).resolve())]
+    output = run_model_process(command, json.dumps(payload), 45, check)
     hits = {}
-    for page in pages(json.loads(process.stdout)):
+    for page in pages(json.loads(output)):
         try:
             address = HttpUrl(page["url"])
         except ValidationError:

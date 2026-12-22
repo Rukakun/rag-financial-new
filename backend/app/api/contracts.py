@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from pymongo.errors import PyMongoError
 from starlette.exceptions import HTTPException
+from starlette.datastructures import MutableHeaders
 
 from app.security.session_service import InvalidCredentials
 
@@ -34,19 +35,42 @@ class ApiError(Exception):
         self.message = message
 
 
+class TraceMiddleware:
+    """在 ASGI 响应头写入追踪标识，正文按原顺序交给服务器。"""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        trace = uuid4().hex
+        scope.setdefault("state", {})["trace_id"] = trace
+        started = False
+
+        async def traced(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                MutableHeaders(scope=message)["X-Trace-ID"] = trace
+            await send(message)
+
+        try:
+            await self.app(scope, receive, traced)
+        except Exception as error:
+            if started:
+                raise
+            LOGGER.error("trace_id=%s error=%s", trace, type(error).__name__)
+            response = JSONResponse(status_code=500, content={
+                "trace_id": trace, "code": "INTERNAL_ERROR", "message": "服务处理失败。",
+            })
+            await response(scope, receive, traced)
+
+
 def install_contracts(app: FastAPI) -> None:
     """为每个请求分配 Trace ID，统一错误并隐藏内部细节。"""
-
-    @app.middleware("http")
-    async def trace_request(request: Request, call_next):
-        request.state.trace_id = uuid4().hex
-        try:
-            response = await call_next(request)
-        except Exception as error:
-            LOGGER.error("trace_id=%s error=%s", request.state.trace_id, type(error).__name__)
-            response = error_response(request, ApiError(500, "INTERNAL_ERROR", "服务处理失败。"))
-        response.headers["X-Trace-ID"] = request.state.trace_id
-        return response
+    app.add_middleware(TraceMiddleware)
 
     def error_response(request: Request, error: ApiError):
         headers = {"WWW-Authenticate": "Bearer"} if error.status == 401 else None

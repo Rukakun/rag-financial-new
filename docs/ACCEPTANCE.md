@@ -141,3 +141,7 @@
 在隔离的 MongoDB 和 Neo4j 中写入两条有原文的样例关系。实验 `5a09659e6dcd4fbaa7da90c181e8f58b` 返回 200，核对 graph.path 有两跳、web.search 有结果、百炼重排成功。独立 MCP 公开查询收到 5 项。问答 `4278a88b6d054473947740030d3b8b2e` 通过图谱返回一条原文引用。隔离样例已清理。
 
 Milvus 重启后，确认此前失败任务的集合不存在。重新发布隔离 Markdown，上传 Trace ID 为 `42c5bea0b95e4901a3b7049d3cc5ce55`。关闭 HyDE 的实验 `bb302d9c1d8b4d6e9583667e18f92666` 中，Dense 原问与改写、Sparse、BM25、Neo4j、百炼 MCP 均返回结果，百炼 `qwen3.7-text-rerank` 重排成功。同一问题开启 HyDE 的实验 `891d78f38d424ff58b35125d3ec5a7f9` 中，原问和改写继续返回结果，HyDE 与两条扩展分别返回独立 Dense 结果，线上重排成功。授权问答 `82a417f22c324b9da3c676dc7de76b51` 返回 HTTP 200 和一条原文引用。临时数据已清理。BT-06 的线上重排已实测，本地重排权重对照未执行。
+
+## P6-03 实测
+
+对隔离的 Markdown 样例重新入库并发起 fast 模式会话问答。使用真实 MongoDB、Milvus 和配置的模型服务，SSE 请求 `c6cd0cb5de4d455ea9a0a2a7d55def46` 返回 200，依次收到进度、引用、正文、用量和 `done(COMPLETED)`，重新读取历史确认该轮已完成。隔离数据已清理。本次覆盖成功路径，断连、在途撤权和服务故障通过自动化测试验证。

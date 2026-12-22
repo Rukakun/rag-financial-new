@@ -54,7 +54,7 @@ class TurnView(BaseModel):
     question: str
     answer: str
     status: str
-    kind: str
+    kind: str | None = None
     kb_ids: list[str]
     citations: list[Citation]
     trace_id: str
@@ -72,19 +72,25 @@ def memory_turns(app, user: Account, conversation_id: str, kb_ids: tuple[str, ..
     return select_memory(turns, kb_ids, review(app.permissions, user, turns))
 
 
-def record_turn(request: Request, user: Account, conversation_id: str, question: str, kb_ids: list[str],
-                history: tuple[Turn, ...], result: dict | None, status: str = "COMPLETED") -> None:
-    """保存一轮问答、实际送入模型的本地来源和记忆依赖。"""
+def turn_fields(result: dict | None, status: str, trace_id: str) -> dict:
+    """按执行结果生成回答、状态、类型、实际送入模型的来源与引用。"""
     answer = result["answer"] if result else None
     evidence = [hit.locator for hit in result.get("selected", ()) if hit.locator] if result else []
     sources = [Source(**{key: getattr(item, key) for key in Source.model_fields}) for item in evidence]
+    return {"answer": answer.answer if answer else "", "status": status,
+            "kind": answer.kind if answer else None,
+            "sources": [source.model_dump() for source in sources],
+            "cited": [source_key(item) for item in answer.citations] if answer else [],
+            "trace_id": trace_id}
+
+
+def record_turn(request: Request, user: Account, conversation_id: str, question: str, kb_ids: list[str],
+                history: tuple[Turn, ...], result: dict | None, status: str = "COMPLETED") -> None:
+    """保存一轮问答、实际送入模型的本地来源和记忆依赖。"""
     request.app.state.conversations.add_turn(user.id, conversation_id, {
-        "question": question, "answer": answer.answer if answer else "", "status": status,
-        "kind": answer.kind if answer else "NO_EVIDENCE",
-        "kb_ids": list(kb_ids), "sources": [source.model_dump() for source in sources],
-        "cited": [source_key(item) for item in answer.citations] if answer else [],
+        "question": question, "kb_ids": list(kb_ids),
         "memory_turn_ids": [turn.id for turn in history],
-        "trace_id": request.state.trace_id,
+        **turn_fields(result, status, request.state.trace_id),
     })
 
 

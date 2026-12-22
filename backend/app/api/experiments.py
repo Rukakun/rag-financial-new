@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Request
 from pydantic import Field, StringConstraints
 
+from app.adapters.query_model import Meter, MeteredModel
 from app.pipelines.query.live_graph import live_graph
 from app.pipelines.query.plan import Options, Services
 from app.pipelines.query.recall import AccessInterrupted, AllFailed
@@ -62,7 +63,7 @@ def bind_services(app, identity, initial):
     if not app.txt_services:
         raise ApiError(503, "DEPENDENCY_UNAVAILABLE", "模型或检索服务未配置。")
     model, search = app.txt_services
-    return Services(initial, check, search.index, model, graph_enabled)
+    return Services(initial, check, search.index, MeteredModel(model, Meter()), graph_enabled)
 
 
 def execute(request, identity, payload, experiment, history=(), *, locked=False):

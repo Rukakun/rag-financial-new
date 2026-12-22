@@ -22,7 +22,7 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 - `POST /api/v1/query/txt` 接受 `kb_ids` 和 `question`，返回 JSON 答案、引用及 Trace ID。模型与向量服务沿用 TXT 入库的配置。生成期间失权返回 `ACCESS_REVOKED`，答案和引用不交付。
 - `GET /api/v1/audit-events` 仅系统管理员可读，支持 `user_id`、`action`、`trace_id`、`since`、`until` 和分页。
 
-本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。实验与会话历史已接入相同授权规则，SSE 随后续功能卡提供。
+本机 CLI 属于持有环境凭据的操作者入口。多账号使用 HTTP API。实验、会话历史和 SSE 问答均由后端复核授权。
 
 ## 上传与加工
 
@@ -54,6 +54,9 @@ BGE_PYTHON 指向已安装 FlagEmbedding 的 Python。MCP_PYTHON 和 RERANK_PYTH
 - `GET /api/v1/conversations` 按最近更新时间倒序分页返回本人会话。
 - `GET /api/v1/conversations/{conversation_id}/turns` 先按当前权限隐藏失权轮次再分页，`total` 为过滤后的数量。
 - `DELETE /api/v1/conversations/{conversation_id}` 删除会话及全部轮次，该会话正在生成回答时返回 409。
+- `POST /api/v1/conversations/{conversation_id}/stream` 接收 `question`、可选的 `kb_ids`、`mode` 和 `web`，返回 `text/event-stream`。客户端可用 Fetch POST 加 `Accept: text/event-stream`，停止时中止请求，再读取历史确认轮次终态。
+
+流的首帧是 `status`。选证模型返回原文行号后，服务端校验引用，先发送首次使用的 `citation`，再分段发送 `content`。逐帧复核权限，保存完成状态后发送 `done`。流中失权返回 `error` 和失败终态。断连会中断模型 HTTP 等待和模型子进程，Milvus 等同步 SDK 调用须等当前调用返回或超时，才释放前台名额。
 
 `POST /api/v1/query/txt` 增加可选 `conversation_id`，仅与 `mode=fast` 或 `mode=smart` 同时使用，省略 mode 时返回 422。带会话提问会先取本人最近连续三轮作为记忆注入理解节点，补全后的独立问题同时驱动召回、重排与选证；每轮落库记录实际送入模型的本地来源和记忆依赖。
 

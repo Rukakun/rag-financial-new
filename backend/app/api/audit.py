@@ -8,6 +8,7 @@ from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import AwareDatetime, BaseModel
 from pymongo.errors import PyMongoError
+from starlette.concurrency import run_in_threadpool
 
 from .auth import Admin
 from .contracts import ApiError, Identifier
@@ -22,7 +23,7 @@ ACTIONS = frozenset({
     "read_chunks", "query_documents", "list_events", "list_users", "list_groups",
     "create_library", "update_library", "delete_library", "upload_document", "get_task", "cancel_task",
     "delete_document", "read_original", "read_asset", "run_experiment",
-    "create_conversation", "list_conversations", "list_turns", "delete_conversation",
+    "create_conversation", "list_conversations", "list_turns", "delete_conversation", "ask_stream",
 })
 
 
@@ -55,24 +56,45 @@ def save_event(request: Request, status: int) -> None:
     request.app.state.db.rag_demo_audit_events.insert_one(event.model_dump())
 
 
-def install_audit(app: FastAPI) -> None:
-    """先记录结果，再交付 HTTP 响应。"""
-    from starlette.concurrency import run_in_threadpool
+class AuditUnavailable(Exception):
+    """审计失败，停止尚未发送的业务响应。"""
 
-    @app.middleware("http")
-    async def audit_request(request: Request, call_next):
-        response = await call_next(request)
+
+class AuditMiddleware:
+    """先记录响应状态，直接转发各帧以保留流式背压。"""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope)
+
+        async def audited(message):
+            if message["type"] == "http.response.start":
+                try:
+                    await run_in_threadpool(save_event, request, message["status"])
+                except PyMongoError:
+                    LOGGER.error("trace_id=%s stage=audit code=DEPENDENCY_UNAVAILABLE", request.state.trace_id)
+                    if message["status"] < 400:
+                        raise AuditUnavailable from None
+            await send(message)
+
         try:
-            await run_in_threadpool(save_event, request, response.status_code)
-        except PyMongoError:
+            await self.app(scope, receive, audited)
+        except AuditUnavailable:
             trace = request.state.trace_id
-            LOGGER.error("trace_id=%s stage=audit code=DEPENDENCY_UNAVAILABLE", trace)
-            if response.status_code >= 400:
-                return response
-            return JSONResponse(status_code=503, headers={"X-Trace-ID": trace}, content={
+            response = JSONResponse(status_code=503, headers={"X-Trace-ID": trace}, content={
                 "trace_id": trace, "code": "DEPENDENCY_UNAVAILABLE", "message": "审计服务暂时不可用。",
             })
-        return response
+            await response(scope, receive, send)
+
+
+def install_audit(app: FastAPI) -> None:
+    """安装审计中间件。"""
+    app.add_middleware(AuditMiddleware)
 
 
 @router.get("/audit-events")

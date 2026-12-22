@@ -76,7 +76,7 @@ def test_live_graph_keeps_hypothesis_out_of_rerank_and_answer(monkeypatch):
     monkeypatch.setattr(recall, "encode", lambda s, k, texts: encoded.extend(texts) or [1, 2])
     monkeypatch.setattr(recall, "vector_hits", lambda *_: [Hit("A", "原文", 1)])
     reranked = []
-    monkeypatch.setattr(d_rank_evidence, "rerank", lambda c, q, texts: reranked.extend(texts) or [(4, 1)])
+    monkeypatch.setattr(d_rank_evidence, "rerank", lambda c, q, texts, **_: reranked.extend(texts) or [(4, 1)])
     state = live_graph.invoke({"question": "问题", "options": Options(channels=["dense"], hyde="on"),
                                "experiment": False, "services": services})
     assert encoded == ["问题", "虚构900万元"]
@@ -92,7 +92,7 @@ def test_access_failures_and_no_working_channel(monkeypatch):
 
     with pytest.raises(AccessInterrupted):
         attempt(interrupted)
-    monkeypatch.setattr(recall, "web_hits", lambda *_: 1 / 0)
+    monkeypatch.setattr(recall, "web_hits", lambda *_, **__: 1 / 0)
     services = SimpleNamespace(check=lambda: None, index=SimpleNamespace(config=None), model=None)
     monkeypatch.setattr(a_understand_query, "complete", lambda *_: '{"intent":"CHAT"}')
     with pytest.raises(AllFailed):

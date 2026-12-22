@@ -21,7 +21,7 @@ backend/app/pipelines/ingest/
 ├── base.py      # 节点调用和错误上下文
 ├── nodes/       # a_validate_document.py 至 j_verify_and_publish.py
 └── README.md    # 固定输入、预期输出、运行命令
-backend/app/pipelines/query/  # 问答状态、五个节点及条件分支
+backend/app/pipelines/query/  # 问答状态、五个节点、条件分支与 SSE 帧编码
 backend/app/cli/               # 本地依赖探测
 backend/app/api/               # API 契约、身份、上传、任务与删除路由
 backend/app/security/          # 凭据签发、实时会话核验、访问范围和轮次可见性

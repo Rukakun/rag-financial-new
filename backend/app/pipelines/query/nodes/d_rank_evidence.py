@@ -3,6 +3,7 @@
 from app.adapters.reranker import rerank
 from ..ranking import apply_scores, fuse, passages, select
 from ..live_state import LiveState
+from ..recall import AccessInterrupted, Cancelled
 from ..state import QueryState, QueryUpdate, demo_input, Evidence
 
 
@@ -15,8 +16,11 @@ def rank(state: LiveState):
         services.check()
         try:
             texts = [sources[row.key].text for row in ranking]
-            apply_scores(ranking, rerank(services.index.config, state["understanding"].resolved, texts))
+            apply_scores(ranking, rerank(services.index.config, state["understanding"].resolved, texts,
+                                         check=services.check))
             status = "ok"
+        except (AccessInterrupted, Cancelled):
+            raise
         except Exception:
             status = "failed"
     selected = select(ranking, sources, state["understanding"].entities)
