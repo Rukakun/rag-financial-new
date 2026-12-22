@@ -57,4 +57,6 @@ BGE_PYTHON 指向已安装 FlagEmbedding 的 Python。MCP_PYTHON 和 RERANK_PYTH
 
 `POST /api/v1/query/txt` 增加可选 `conversation_id`，仅与 `mode=fast` 或 `mode=smart` 同时使用，省略 mode 时返回 422。带会话提问会先取本人最近连续三轮作为记忆注入理解节点，补全后的独立问题同时驱动召回、重排与选证；每轮落库记录实际送入模型的本地来源和记忆依赖。
 
-读历史时按当前权限复核：来源文档已删除时该引用 `available` 为 false，轮次保留；来源或记忆依赖失权时整轮隐藏，依赖它的后续轮次一并隐藏，会话标题回退为“新建对话”。生成期间失权返回 `ACCESS_REVOKED`，该轮记为 `FAILED`。测试运行 `uv run --locked pytest -q tests/unit/test_conversations_api.py`。
+响应与轮次都带回答类型 `kind`：`EVIDENCE` 有据、`PARTIAL` 只答有据部分并附缺口说明、`NO_EVIDENCE` 明确未找到依据、`CLARIFY` 请求澄清、`CHAT` 闲聊。摘录由服务端按原文行重建，模型不产出正文；摘录至少覆盖一个所问年份才成段，未覆盖年份写入缺口说明。只有 `EVIDENCE` 与 `PARTIAL` 轮次可进入记忆。
+
+读历史时按当前权限复核：来源文档已删除时该引用 `available` 为 false，轮次保留；来源或记忆依赖失权时整轮隐藏，依赖它的后续轮次一并隐藏，会话标题回退为“新建对话”。生成期间失权返回 `ACCESS_REVOKED`，该轮记为 `FAILED`。测试运行 `uv run --locked pytest -q tests/unit/test_conversations_api.py tests/unit/test_answer_kinds.py tests/unit/test_txt_answer.py`。

@@ -1,17 +1,18 @@
-"""根据意图和证据生成固定格式的模拟回答。"""
+"""按意图与证据产出有据、部分有据、拒答、澄清或闲聊回答。"""
 
+from ..answer_text import CHAT_TEXT, CLARIFY_TEXT
 from ..live_state import LiveState
 from ..txt_answer import TxtAnswer, select_answer
 from ..state import QueryState, QueryUpdate, demo_input
 
 
 def answer(state: LiveState):
-    """只将排序选中的真实本地原文交给选证模型。"""
+    """闲聊与澄清直接给固定文案，其余交给选证模型并校验引用。"""
     plan, services = state["understanding"], state["services"]
     if plan.intent == "CHAT":
-        return {"answer": TxtAnswer("你好，请问想查阅哪些金融资料？")}
+        return {"answer": TxtAnswer(CHAT_TEXT, kind="CHAT")}
     if plan.clarify:
-        return {"answer": TxtAnswer("请补充需要查询的主体、年份或指标。")}
+        return {"answer": TxtAnswer(CLARIFY_TEXT, kind="CLARIFY")}
     evidence = tuple(hit.locator for hit in state["selected"] if hit.locator)
     return {"answer": select_answer(plan.resolved, evidence, services.model, services.check)}
 

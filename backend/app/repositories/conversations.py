@@ -11,6 +11,7 @@ from .ingest_tasks import utc_now
 DEFAULT_TITLE = "新建对话"
 TITLE_LENGTH = 30
 TurnStatus = Literal["COMPLETED", "FAILED", "STOPPED"]
+TurnKind = Literal["EVIDENCE", "PARTIAL", "NO_EVIDENCE", "CLARIFY", "CHAT"]
 
 
 class Source(BaseModel):
@@ -36,6 +37,7 @@ class Turn(BaseModel):
     question: str  # 用户原问题
     answer: str  # 回答正文
     status: TurnStatus  # 完成、失败或已停止
+    kind: TurnKind = "EVIDENCE"  # 回答类型，历史轮次缺省视为有据
     kb_ids: list[str]  # 本轮选库
     sources: list[Source]  # 实际送入模型的全部本地来源
     cited: list[str]  # 回答引用编号对应的来源键

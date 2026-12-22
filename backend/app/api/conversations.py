@@ -54,6 +54,7 @@ class TurnView(BaseModel):
     question: str
     answer: str
     status: str
+    kind: str
     kb_ids: list[str]
     citations: list[Citation]
     trace_id: str
@@ -79,6 +80,7 @@ def record_turn(request: Request, user: Account, conversation_id: str, question:
     sources = [Source(**{key: getattr(item, key) for key in Source.model_fields}) for item in evidence]
     request.app.state.conversations.add_turn(user.id, conversation_id, {
         "question": question, "answer": answer.answer if answer else "", "status": status,
+        "kind": answer.kind if answer else "NO_EVIDENCE",
         "kb_ids": list(kb_ids), "sources": [source.model_dump() for source in sources],
         "cited": [source_key(item) for item in answer.citations] if answer else [],
         "memory_turn_ids": [turn.id for turn in history],
@@ -124,7 +126,7 @@ def _turn_view(turn: Turn, reviewed: Reviewed) -> TurnView:
                 n=number, available=(source.knowledge_base_id, source.document_id) not in removed,
                 **source.model_dump()))
     return TurnView(id=turn.id, question=turn.question, answer=turn.answer, status=turn.status,
-                    kb_ids=turn.kb_ids, citations=citations, trace_id=turn.trace_id,
+                    kind=turn.kind, kb_ids=turn.kb_ids, citations=citations, trace_id=turn.trace_id,
                     created_at=turn.created_at)
 
 

@@ -86,4 +86,5 @@ def response(result, request):
         locator = asdict(item)
         locator.pop("text")
         citations.append({"n": number, **locator})
-    return {"answer": result.answer, "citations": citations, "trace_id": request.state.trace_id}
+    return {"answer": result.answer, "kind": result.kind, "citations": citations,
+            "trace_id": request.state.trace_id}

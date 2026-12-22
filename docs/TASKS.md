@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P6-01 已接入本人会话、轮次来源依赖和三轮记忆。P5 的问答 A–E 节点与实验保持不变。远程 Milvus 和百炼线上重排已恢复实测，见[实测记录](ACCEPTANCE.md#p5-02-与-p5-03-实测)。原文可用 `git show cf2b582:TASKS.md` 查看。
+**当前阶段**　P6-02 已接入有据、部分有据、拒答、澄清与闲聊五类回答及逐条引用校验。P6-01 的本人会话、轮次来源依赖和三轮记忆保持不变。P5 的问答 A–E 节点与实验保持不变。远程 Milvus 和百炼线上重排已恢复实测，见[实测记录](ACCEPTANCE.md#p5-02-与-p5-03-实测)。原文可用 `git show cf2b582:TASKS.md` 查看。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -72,6 +72,25 @@ uv run --locked --offline ruff check backend tests
 
 **实测结果**　5 项会话测试通过，全量 51 项测试与 15 个子测试通过，Ruff 与问答流程冒烟通过。测试使用内存 MongoDB 及模拟检索与模型替身，未做真实服务调用，因此 AT-08、AT-10、PT-06、PT-07 仍待 P6-03 的 SSE 入口实测。
 
+## 已完成任务卡 · P6-02 有据回答、澄清、拒答和引用校验
+
+**目标**　按意图与证据产出有据、部分有据、拒答、澄清和闲聊五类回答，服务端逐条校验引用并说明缺口。澄清、拒答与闲聊轮次不进入记忆。SSE、停止、在途撤权与重启遗留状态留给 P6-03。
+
+**新增与改造文件**　新增 `backend/app/pipelines/query/answer_text.py` 和 `tests/unit/test_answer_kinds.py`。改造 `txt_answer.py`、`nodes/e_generate_answer.py`、`memory.py`、`repositories/conversations.py`、`api/conversations.py`、`api/txt_query.py`、`prompts/query/select_txt_evidence.txt`、`tests/unit/test_txt_answer.py` 和 `tests/unit/test_conversations_api.py`。
+
+**状态与风险**　`TxtAnswer` 增加 `kind` 与 `missing`，轮次记录并回显回答类型，`POST /query/txt` 响应增加 `kind`。摘录至少覆盖一个所问年份即可成段，不含所问年份的摘录不单独成段，未覆盖年份写入缺口说明，拒答时同时列出缺失项。无效 match 记 warning 跳过且不写原文，整体结构非法仍按服务异常处理。冲突来源按编号并列原文与出处，不做数值比对、口径替代或推算。网页证据本轮仍不进入回答，AT-07 留待后续。假设文本不进入回答、引用与选证请求。
+
+**验证命令**　在项目根目录打开 PowerShell。
+
+```powershell
+uv run --locked --offline pytest -q tests/unit/test_txt_answer.py tests/unit/test_answer_kinds.py tests/unit/test_conversations_api.py tests/unit/test_protected_txt_api.py tests/unit/test_query_plan.py
+uv run --locked --offline ruff check backend tests
+```
+
+**通过条件**　摘录由服务端按原文行重建；部分有据时只答有据部分并说明缺口；缺证据时明确说明未找到依据；澄清与拒答轮次截断记忆；假设文本不出现在回答、引用与模型请求中。
+
+**实测结果**　全量 59 项测试与 15 个子测试通过，Ruff 与问答流程冒烟通过。测试使用内存 MongoDB 及模拟检索与模型替身，未做真实服务调用，因此 AT-08、AT-09、AT-10、BT-08、PT-06、PT-07 仍待 P6-03 的 SSE 入口与 P8 实测。
+
 ## 阶段计划
 
 每行列出交付目标。多节点目标按节点拆卡，首轮只生成离线骨架。完成时补充可复现证据和状态。状态使用待确认、待办、进行中、受阻、完成。阶段依次推进，服务受阻时优先做同阶段可独立验证的工作。
@@ -99,7 +118,7 @@ uv run --locked --offline ruff check backend tests
 | P5-02 | 完成 | 三路本地召回、图谱路径与真实 MCP，分别测试 | DM-07～08，AT-04～07，BT-03，PT-05 |
 | P5-03 | 完成 | RRF、重排、邻接证据与实验接口 | DM-07、11，SP-05～06，BT-05～06 |
 | P6-01 | 完成 | 本人会话、三轮记忆和失权依赖 | DM-10，AT-08、10，PT-06～07 |
-| P6-02 | 待办 | 有据回答、澄清、拒答、引用校验 | DM-09，AT-08～09，BT-08 |
+| P6-02 | 完成 | 有据回答、澄清、拒答、引用校验 | DM-09，AT-08～09，BT-08 |
 | P6-03 | 待办 | SSE、停止、故障降级、在途撤权与终态 | SP-09，AT-12，BT-04，PT-06、08 |
 | P6-04 | 待办 | 导出 OpenAPI，逐操作检查响应、鉴权、追踪头和错误 | 覆盖原 20 项及 SP-12 新增接口 |
 | P7-01 | 待办 | Vue 3、Vite、Element Plus、Pinia、路由、请求与流解析 | SP-09～10，BT-04 |
