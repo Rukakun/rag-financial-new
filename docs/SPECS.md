@@ -49,6 +49,7 @@
 | DELETE `/documents/{document_id}` | 204 | 确认管理权限后清理派生数据。对同一操作者已成功删除的重复请求保持 204，可按审计记录核实；其他不存在或不可见资源统一 404 |
 | GET `/documents/{document_id}/chunks` | 200 分页 Chunk | 按 ordinal 升序，未发布返回 409。管理者可看增强文本，普通用户预览只返回可引用原文与定位 |
 | GET `/documents/{document_id}/file` | 200 文件 | 正确 MIME，PDF 内联预览；Markdown 和 TXT 按纯文本读取 |
+| GET `/documents/{document_id}/file/pages/{page}` | 200 image/png | 与原件使用相同权限，渲染从 1 起算的 PDF 物理页。响应头 `X-PDF-Pages` 返回总页数。非 PDF 或页码越界返回 422 |
 | GET `/documents/{document_id}/assets/{asset_id}` | 200 图片 | 校验归属后返回安全图片类型，禁止用户提供文件路径 |
 | GET `/tasks/{task_id}` | 200 Task | 生成终态前建议每秒查询一次，离开页面停止轮询 |
 | POST `/tasks/{task_id}/cancel` | 200 Task | 无请求体；已取消保持原状态，完成或失败后取消返回 409 |

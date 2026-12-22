@@ -2,9 +2,11 @@
 
 import json
 
+import pymupdf
 import pytest
 from pymongo.errors import OperationFailure
 
+from app.api import document_files
 from app.api.main import build_http_app
 from app.pipelines.ingest.upload_files import figure_path, original_path
 
@@ -22,6 +24,7 @@ GET /documents/{document_id} 200 Document
 DELETE /documents/{document_id} 204 -
 GET /documents/{document_id}/chunks 200 ChunkPage
 GET /documents/{document_id}/file 200 application/pdf,text/plain
+GET /documents/{document_id}/file/pages/{page} 200 image/png
 GET /documents/{document_id}/assets/{asset_id} 200 image/png
 GET /tasks/{task_id} 200 IngestTask
 POST /tasks/{task_id}/cancel 200 IngestTask
@@ -188,6 +191,41 @@ def test_upload_and_file_responses(schema, conversation_app, tmp_path):
     response = client.get(f"/api/v1/documents/visible/assets/{asset_id}", headers=staff)
     assert_http(schema, "/documents/{document_id}/assets/{asset_id}", "GET", response, 200)
     assert response.content == b"stub PNG"
+
+
+def test_pdf_page_is_authorized_bounded_and_matches_original(schema, conversation_app, tmp_path, monkeypatch):
+    client, _, db, _, staff = conversation_app
+    client.app.state.upload_root = tmp_path
+    task_id = "a" * 32
+    publication = {"document_id": "visible"}
+    db.rag_demo_txt_publications.update_one(publication, {"$set": {"task_id": task_id, "filename": "report.pdf"}})
+    original = original_path(tmp_path, task_id, "report.pdf")
+    with pymupdf.open() as pdf:
+        pdf.new_page()
+        pdf.new_page().draw_rect(pymupdf.Rect(0, 0, 50, 50), fill=(1, 0, 0))
+        pdf.save(original)
+    endpoint = "/documents/{document_id}/file/pages/{page}"
+    path = "/api/v1/documents/visible/file/pages/"
+    response = client.get(path + "2", params={"kb_id": "bank"}, headers=staff)
+    assert_http(schema, endpoint, "GET", response, 200)
+    assert response.headers["X-PDF-Pages"] == "2"
+    assert response.headers["Cache-Control"] == "no-store"
+    pixels = pymupdf.Pixmap(response.content)
+    assert max(pixels.width, pixels.height) <= 1600
+    assert pixels.pixel(20, 20) == (255, 0, 0)
+    assert_http(schema, endpoint, "GET", client.get(path + "3", headers=staff), 422)
+    assert_http(schema, endpoint, "GET", client.get(path + "0", headers=staff), 422)
+    assert_http(schema, endpoint, "GET", client.get(path + "2"), 401)
+    render = document_files.render_pdf_page
+
+    def revoke_after_render(*args):
+        result = render(*args)
+        db.rag_demo_knowledge_base_grants.delete_many({})
+        return result
+
+    monkeypatch.setattr(document_files, "render_pdf_page", revoke_after_render)
+    assert_http(schema, endpoint, "GET", client.get(path + "2", headers=staff), 403)
+    assert_http(schema, endpoint, "GET", client.get(path + "2", headers=staff), 404)
 
 
 def test_sse_response_matches_schema(schema, conversation_app):

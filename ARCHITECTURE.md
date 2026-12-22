@@ -32,10 +32,11 @@ backend/app/logging_setup.py  # 命令日志与 Trace ID
 configs/demo.yaml             # 可提交的探测默认值
 frontend/src/router/          # 六个页面入口和角色守卫
 frontend/src/stores/          # Pinia 内存会话、选库与取消信号
-frontend/src/api/             # Fetch JSON、凭据刷新、账号授权与审计、POST SSE 解析
+frontend/src/api/             # JSON、单文件表单、鉴权二进制读取、凭据刷新和 POST SSE 解析
 frontend/src/views/           # 模拟年报预览、登录、个人中心、知识库入口
 frontend/src/views/admin/     # 账号、用户组、授权和操作审计页面
 frontend/src/components/     # 库与文档授权、分页和模拟来源预览组件
+frontend/src/components/knowledge/  # 建库、上传、任务轮询、切片和来源预览
 frontend/tests/               # Vitest 离线路由、会话和事件流测试
 tests/unit/      # 离线运行顺序与状态测试
 ```
@@ -57,3 +58,5 @@ Python 3.11 模块化单体。FastAPI 只处理请求、鉴权入口与响应。
 本期不做多租户、自定义角色、资料分级外发审批、审核与版本、自动恢复、额外队列中间件或自动评测。完整范围见 [Demo PRD](docs/PRD_Demo.md)。
 
 上传队列由 `backend/app/pipelines/ingest/worker.py` 单消费者驱动。任务状态与同库内容去重由 `backend/app/repositories/ingest_tasks.py` 持久化。
+
+知识库页面通过 [SP-02 接口](docs/SPECS.md) 读取服务端可管理能力和任务状态。文档详情经鉴权加载切片、PDF 单页和图表原图。PDF 由后端按物理页码渲染，切换页面或关闭详情时释放浏览器预览资源。

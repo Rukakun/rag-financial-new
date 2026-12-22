@@ -12,14 +12,14 @@ export function usePagedRows<T>(fetchPage: (offset: number, signal: AbortSignal)
   let active = new AbortController()
   onBeforeUnmount(() => active.abort())
 
-  async function load(next = offset.value) {
+  async function load(next = offset.value, retainRows = false) {
     if (next < 0) return
     active.abort()
     active = new AbortController()
     const { signal } = active
     error.value = ''
     loading.value = true
-    items.value = []
+    if (!retainRows) items.value = []
     try {
       const page = await fetchPage(next, signal)
       if (signal.aborted) return
@@ -34,6 +34,7 @@ export function usePagedRows<T>(fetchPage: (offset: number, signal: AbortSignal)
       if (!signal.aborted) {
         offset.value = next
         total.value = 0
+        items.value = []
         error.value = failure(cause)
       }
     } finally {

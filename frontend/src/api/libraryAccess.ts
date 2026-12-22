@@ -1,15 +1,36 @@
 import { json } from './http'
 import { PAGE_SIZE, read, withQuery, type Page } from './admin'
 
-export interface Library { id: string; name?: string; description?: string }
-export interface LibraryDocument { document_id: string; filename: string; status: string }
+export interface Library {
+  id: string
+  name?: string
+  description?: string
+  graph_enabled?: boolean
+  can_manage: boolean
+  status?: string
+}
+export interface LibraryDocument {
+  knowledge_base_id: string
+  document_id: string
+  filename: string
+  status: string
+  task_id: string | null
+  chunk_count: number
+  parser: string
+  error_code: string | null
+  warnings: string[]
+  graph_ready: boolean
+  company: string
+  year: number | null
+  document_type: string
+}
 export interface Subject { subject_type: 'user' | 'group'; subject_id: string }
 export interface Grant extends Subject { level: 'read' | 'manage' }
 export interface DocumentRule { mode: 'inherit' | 'restricted'; subjects: Subject[] }
 
-const libraryPath = (id: string) => '/knowledge-bases/' + encodeURIComponent(id)
-const documentPath = (id: string, kbId: string) => withQuery(
-  '/documents/' + encodeURIComponent(id) + '/permissions', { kb_id: kbId },
+export const libraryPath = (id: string) => '/knowledge-bases/' + encodeURIComponent(id)
+export const documentPath = (id: string, kbId: string, suffix = '', offset?: number) => withQuery(
+  '/documents/' + encodeURIComponent(id) + suffix, { kb_id: kbId, offset, limit: offset === undefined ? undefined : PAGE_SIZE },
 )
 
 export function listLibraries(signal: AbortSignal) {
@@ -29,9 +50,9 @@ export function saveGrants(kbId: string, body: Grant[], signal: AbortSignal) {
 }
 
 export function readRule(kbId: string, documentId: string, signal: AbortSignal) {
-  return read<DocumentRule>(documentPath(documentId, kbId), signal)
+  return read<DocumentRule>(documentPath(documentId, kbId, '/permissions'), signal)
 }
 
 export function saveRule(kbId: string, documentId: string, body: DocumentRule, signal: AbortSignal) {
-  return json<DocumentRule>(documentPath(documentId, kbId), { method: 'PUT', body, signal })
+  return json<DocumentRule>(documentPath(documentId, kbId, '/permissions'), { method: 'PUT', body, signal })
 }

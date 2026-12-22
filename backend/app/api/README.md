@@ -17,7 +17,7 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 
 ## 导出 OpenAPI
 
-从项目根目录离线导出 39 项操作的 OpenAPI 3.1 JSON。命令复用应用的路由装配，无需启动服务，也无需配置数据库、模型或凭据。
+从项目根目录离线导出 40 项操作的 OpenAPI 3.1 JSON。命令复用应用的路由装配，无需启动服务，也无需配置数据库、模型或凭据。
 
 ```powershell
 uv run --locked --offline --directory backend python -m app.cli.export_openapi ../runtime/openapi.json
@@ -39,7 +39,9 @@ uv run --locked --offline pytest -q tests/unit/test_openapi.py
 
 知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown 和 PDF。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。任务响应含提交、领取、结束时间和加工耗时。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
 
-PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。优先使用 MinerU 结果中的图片，普通 PDF 可处理符合尺寸条件的嵌入图片。默认每份最多五张，可用 `INGEST_MAX_FIGURES` 调整，使用 `VL_MODEL` 生成检索说明。已发布的上传原件和 PNG 按文档权限通过 `/file` 与 `/assets/{asset_id}` 回查。图表说明失败记录告警，原有正文继续加工。
+PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。优先使用 MinerU 结果中的图片，普通 PDF 可处理符合尺寸条件的嵌入图片。默认每份最多五张，可用 `INGEST_MAX_FIGURES` 调整，使用 `VL_MODEL` 生成检索说明。图表说明失败记录告警，原有正文继续加工。
+
+已发布文档的原件、PDF 页面与图表分别通过 `/documents/{document_id}/file`、`/documents/{document_id}/file/pages/{page}` 和 `/documents/{document_id}/assets/{asset_id}` 回查，均按当前文档权限校验。PDF 页面使用从 1 起算的物理页码，返回 PNG 和 `X-PDF-Pages` 总页数。
 
 如使用已有 BGE-M3 Python 环境，启动 API 前设置 `BGE_PYTHON` 为该环境的 Python 路径，并通过 `BGE_M3_PATH` 指向本地模型目录。该解释器需要安装 FlagEmbedding。`BGE_DEVICE`、`BGE_FP16` 跟随模型环境。切换权重或词表时使用新的 `BGE_MODEL_ID` 并重新导入。启用后新任务构建 BGE-M3 Dense、Sparse 和 Milvus BM25 索引。现有 Dense 索引仍按旧编码模型读取。
 

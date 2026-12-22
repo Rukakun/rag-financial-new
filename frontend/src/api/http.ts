@@ -22,22 +22,22 @@ function waitForRefresh(refresh: Promise<void>, signal?: AbortSignal) {
 
 /** 只在响应头阶段处理 401。流已建立后绝不重放。 */
 async function request<T>(path: string, options: Options,
-  parse: (response: Response, signal: AbortSignal) => Promise<T>, stream = false) {
+  parse: (response: Response, signal: AbortSignal) => Promise<T>, accept = 'application/json') {
   const session = useSession()
   const signals = [session.requestSignal()]
   if (options.signal) signals.push(options.signal)
   const signal = AbortSignal.any(signals)
-  const body = JSON.stringify(options.body)
+  const body = options.body instanceof FormData ? options.body : JSON.stringify(options.body)
   const protectedPath = !['/auth/login', '/auth/refresh', '/health'].includes(path)
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted()
     const auth = session.current
-    const headers = new Headers({ Accept: stream ? 'text/event-stream' : 'application/json' })
-    if (body !== undefined) headers.set('Content-Type', 'application/json')
+    const headers = new Headers({ Accept: accept })
+    if (typeof body === 'string') headers.set('Content-Type', 'application/json')
     if (protectedPath && auth) headers.set('Authorization', 'Bearer ' + auth.access_token)
     let response
     try {
-      response = await send(path, { method: options.method, body, headers, signal })
+      response = await send(path, { method: options.method, body, headers, signal, cache: 'no-store' })
     } catch (error) {
       signal.throwIfAborted()
       if (!(error instanceof ApiError && error.status === 401 && protectedPath)) throw error
@@ -51,13 +51,23 @@ async function request<T>(path: string, options: Options,
     }
     signal.throwIfAborted()
     const result = await parse(response, signal)
-    if (!stream) signal.throwIfAborted()
+    if (accept !== 'text/event-stream') signal.throwIfAborted()
     return result
   }
 }
 
 export function json<T>(path: string, options: Options = {}) {
   return request(path, options, readJson<T>)
+}
+
+export function blob(path: string, signal: AbortSignal, mime: string) {
+  return request(path, { signal }, async response => {
+    if (response.headers.get('Content-Type')?.split(';')[0] !== mime) {
+      throw new ApiError(response.status, 'INVALID_CONTENT_TYPE', response.headers.get('X-Trace-ID') ?? '',
+        '文件类型与预览不匹配。')
+    }
+    return { data: await response.blob(), headers: response.headers }
+  }, mime)
 }
 
 export function ask(id: string, body: Ask, signal: AbortSignal, receive: (event: StreamEvent) => void) {
@@ -69,5 +79,5 @@ export function ask(id: string, body: Ask, signal: AbortSignal, receive: (event:
         if (event.data.code === 'ACCESS_REVOKED') session.select([])
       }
       receive(event)
-    }), true)
+    }), 'text/event-stream')
 }
