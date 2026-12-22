@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import { refresh } from '../api/auth'
-import type { Session } from '../types/api'
+import type { Session, User } from '../types/api'
 
 /** 身份和选库分别管理取消信号，切库不会打断共享的凭据轮换。 */
 export const useSession = defineStore('session', () => {
@@ -25,6 +25,18 @@ export const useSession = defineStore('session', () => {
     current.value = next
   }
 
+  /** 服务端返回本人账号变更时同步导航和选库。 */
+  function updateUser(next: User) {
+    const auth = current.value
+    if (!auth || auth.user.id !== next.id) return
+    if (!next.enabled) {
+      reset()
+      return
+    }
+    if (auth.user.role !== next.role || auth.user.group_ids.join() !== next.group_ids.join()) select([])
+    current.value = { ...auth, user: next }
+  }
+
   /** 同一身份只允许一次刷新，迟到的成功或失败都不能修改新身份。 */
   function renew() {
     const { signal } = identity
@@ -44,5 +56,6 @@ export const useSession = defineStore('session', () => {
     return pending
   }
 
-  return { current, scope, select, reset, renew, requestSignal: () => requests.signal }
+  return { current, scope, select, reset, renew, updateUser,
+    requestSignal: () => requests.signal, identitySignal: () => identity.signal }
 })

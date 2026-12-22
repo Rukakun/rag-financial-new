@@ -41,8 +41,9 @@ async function request<T>(path: string, options: Options,
     } catch (error) {
       signal.throwIfAborted()
       if (!(error instanceof ApiError && error.status === 401 && protectedPath)) throw error
-      if (attempt || path === '/auth/logout') {
-        if (auth === session.current) session.reset()
+      // 改密也用 401 表示旧密码错误。轮换成功后仍失败时保留登录态。
+      if (attempt) {
+        if (path !== '/auth/password' && auth === session.current) session.reset()
         throw error
       }
       if (auth === session.current) await waitForRefresh(session.renew(), options.signal)

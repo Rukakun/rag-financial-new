@@ -1,6 +1,6 @@
 # 金融知识库前端
 
-P7-01 使用 Vue 3、TypeScript、Vite、Element Plus、Pinia 和 Vue Router。已在 Node 20.20.2、npm 10.8.2 下验证。使用支持 AbortSignal.any 和 ReadableStream 的现代浏览器。
+前端使用 Vue 3、TypeScript、Vite、Element Plus、Pinia 和 Vue Router。已在 Node 20.20.2、npm 10.8.2 下验证。使用支持 AbortSignal.any 和 ReadableStream 的现代浏览器。
 
 ## 本机运行
 
@@ -27,8 +27,10 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 
 请使用上述 IP 打开页面。浏览器地址须与 AUTH_ORIGIN 完全一致。生产构建产物位于 dist，部署时需配置同源 API 转发和历史路由回退。
 
-- /login 为公开入口。/chat、/knowledge、/experiments、/admin、/profile 仅提供受保护的页面骨架。真实登录、管理和问答操作分属 P7-02～05。
+- `/login` 登录后进入 `/chat`。`/profile` 查看账号与角色、修改密码或退出。`/chat`、`/experiments` 仍是后续卡片的业务入口。
+- `/admin` 仅系统管理员可见。账号页支持创建、编辑角色与组、启停和密码重置。用户组页支持创建、改名和删除。审计页按人员、操作、时间及 Trace ID 查询，时间按浏览器本地时区显示。
+- 在 `/admin` 的授权页或 `/knowledge` 选择知识库。系统管理员可编辑个人及用户组授权，也可打开已发布文档详情配置继承或允许名单。确认页列出新增、修改和移除，提交前会重新读取规则以识别已察觉的并发变更。后端接口按整份规则保存，读取与保存之间的并发写入仍可能相互覆盖。
 - stores/session 在内存保存访问令牌和用户摘要。直达受保护路由时尝试通过 HttpOnly Cookie 恢复身份。刷新失败会清空状态并回到登录入口。角色控制导航，资源权限由后端判定。
 - api/http 的 json 接受省略 /api/v1 的路径和可选 signal。204 返回 undefined，错误携带追踪标识。并发 401 合并刷新，每次请求最多重试一次。
 - ask 接收会话 ID、Ask、AbortSignal、事件回调。api/sse 校验事件名、序号、追踪和轮次。已建立的流不重放。页面切库调用 select，切换身份调用 reset。调用方停止时使用 AbortController.abort()，收到 AbortError 后不得推断服务端已保存 STOPPED。
-- tests 使用 Vitest 和模拟 Fetch 流，不访问数据库或模型。真实断连后回读历史、撤权后的业务视图清理和完整问答联调在后续卡验证。
+- Vitest 使用模拟 Fetch。P7-02 使用 Chrome、真实 FastAPI 路由和内存 MongoDB 替身做管理员与员工双账号冒烟。远程服务上的权限回归在 P8 记录。

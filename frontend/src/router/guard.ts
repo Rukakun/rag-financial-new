@@ -12,8 +12,9 @@ export function allowed(path: string, role?: User['role']) {
 
 export function protect(router: Router) {
   router.beforeEach(async to => {
-    if (to.meta.public) return true
     const session = useSession()
+    if (to.meta.public) return to.path.toLowerCase().replace(/\/$/, '') === '/login' && session.current
+      ? '/chat' : true
     if (!session.current) {
       try { await session.renew() }
       catch { return '/login' }

@@ -10,6 +10,13 @@ const router = useRouter()
 const session = useSession()
 const role = computed(() => session.current?.user.role)
 const links = computed(() => pages.filter(page => allowed(page.path, role.value)))
+const visible = computed(() => route.meta.public || allowed(route.path, role.value))
+const viewKey = computed(() => {
+  const user = session.current?.user
+  return route.meta.public || !user ? route.path : JSON.stringify([
+    route.path, user.id, user.role, [...user.group_ids].sort(),
+  ])
+})
 watch(role, value => {
   if (route.meta.public) return
   if (!value) void router.replace('/login')
@@ -36,5 +43,5 @@ watch(role, value => {
       </RouterLink>
     </template>
   </header>
-  <RouterView :key="route.path" />
+  <RouterView v-if="visible" :key="viewKey" />
 </template>

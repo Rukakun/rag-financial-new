@@ -32,8 +32,10 @@ backend/app/logging_setup.py  # 命令日志与 Trace ID
 configs/demo.yaml             # 可提交的探测默认值
 frontend/src/router/          # 六个页面入口和角色守卫
 frontend/src/stores/          # Pinia 内存会话、选库与取消信号
-frontend/src/api/             # Fetch JSON、凭据刷新和 POST SSE 解析
-frontend/src/views/           # 模拟年报预览与业务入口，组件放在 components/
+frontend/src/api/             # Fetch JSON、凭据刷新、账号授权与审计、POST SSE 解析
+frontend/src/views/           # 模拟年报预览、登录、个人中心、知识库入口
+frontend/src/views/admin/     # 账号、用户组、授权和操作审计页面
+frontend/src/components/     # 库与文档授权、分页和模拟来源预览组件
 frontend/tests/               # Vitest 离线路由、会话和事件流测试
 tests/unit/      # 离线运行顺序与状态测试
 ```
