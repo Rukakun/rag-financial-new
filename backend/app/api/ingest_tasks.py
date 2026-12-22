@@ -5,6 +5,7 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
+from pydantic import BaseModel
 from starlette.datastructures import UploadFile as MultipartFile
 from pymongo.errors import DuplicateKeyError
 
@@ -12,10 +13,16 @@ from app.pipelines.ingest.graph_selection import parse_selection
 from app.pipelines.ingest.upload_files import UploadTooLarge, original_path, save_original
 from app.repositories.ingest_tasks import ACTIVE, MAX_QUEUED, IngestTask, utc_now
 from .auth import Current
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses
 from .knowledge_bases import manage_library
 
 router = APIRouter()
+
+
+class UploadResult(BaseModel):
+    duplicate: bool
+    document_id: str
+    task_id: str
 
 
 async def check_file_field(request: Request):
@@ -25,7 +32,12 @@ async def check_file_field(request: Request):
         raise ApiError(422, "INVALID_INPUT", "每次须上传一个 file 文件字段。")
 
 
-@router.post("/knowledge-bases/{kb_id}/documents", status_code=202, dependencies=[Depends(check_file_field)])
+@router.post("/knowledge-bases/{kb_id}/documents", status_code=202, dependencies=[Depends(check_file_field)],
+             responses={
+                 **error_responses(400, 404, 409, 413, 422),
+                 200: {"model": UploadResult, "description": "重复文件，返回原文档与任务。"},
+                 202: {"model": UploadResult, "description": "新文件已接收并排队。"},
+             })
 def upload_document(kb_id: Identifier, request: Request, response: Response, identity: Current,
                     file: Annotated[UploadFile, File()], parser: Annotated[str, Form()] = "auto",
                     company: Annotated[str, Form(max_length=128)] = "",
@@ -104,13 +116,13 @@ def visible_task(request, identity, task_id):
     return row
 
 
-@router.get("/tasks/{task_id}")
+@router.get("/tasks/{task_id}", responses=error_responses(404))
 def get_task(task_id: Identifier, request: Request, identity: Current) -> IngestTask:
     with request.app.state.account_lock:
         return IngestTask.model_validate(visible_task(request, identity, task_id))
 
 
-@router.post("/tasks/{task_id}/cancel")
+@router.post("/tasks/{task_id}/cancel", responses=error_responses(404, 409))
 def cancel_task(task_id: Identifier, request: Request, identity: Current) -> IngestTask:
     with request.app.state.account_lock:
         row = visible_task(request, identity, task_id)

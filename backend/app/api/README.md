@@ -15,6 +15,17 @@ uv run --locked --directory backend uvicorn app.api.main:application --factory -
 
 系统管理员可维护 `/api/v1/groups`、`/api/v1/knowledge-bases/{kb_id}/grants` 和 `/api/v1/documents/{document_id}/permissions`。本阶段从 READY TXT 发布记录识别库和文档。文档 ID 跨库重复时，管理接口需显式传入 `kb_id`。范围计算见 `security/access_scope.py`。
 
+## 导出 OpenAPI
+
+从项目根目录离线导出 39 项操作的 OpenAPI 3.1 JSON。命令复用应用的路由装配，无需启动服务，也无需配置数据库、模型或凭据。
+
+```powershell
+uv run --locked --offline --directory backend python -m app.cli.export_openapi ../runtime/openapi.json
+uv run --locked --offline pytest -q tests/unit/test_openapi.py
+```
+
+契约包含 Bearer、刷新 Cookie、各操作的状态码、媒体类型及 `X-Trace-ID`。SSE 的业务帧格式见 [SP-09](../../../docs/SPECS.md#sp-09sse-与异常终态dm-0910)。运行中的应用关闭公开 OpenAPI 路由。
+
 ## 读取与问答
 
 - `GET /api/v1/knowledge-bases` 返回可读库 ID 和管理能力。

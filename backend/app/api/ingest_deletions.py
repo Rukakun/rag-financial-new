@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request, Response
 from app.repositories.ingest_cleanup import mark_document, purge_document, revoke_document
 from app.security.access_scope import ScopeDenied, check_library_grants
 from .auth import Current
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses
 from .knowledge_bases import manage_library
 
 router = APIRouter()
@@ -55,7 +55,7 @@ def deletion_candidate(request, identity, document_id, kb_id):
     return mark_document(app, row, user.id)
 
 
-@router.delete("/documents/{document_id}", status_code=204)
+@router.delete("/documents/{document_id}", status_code=204, responses=error_responses(404, 409))
 def delete_document(document_id: Identifier, request: Request, identity: Current, kb_id: Identifier | None = None):
     app = request.app.state
     with app.account_lock:
@@ -101,7 +101,7 @@ def mark_library(request, identity, kb_id):
     return tuple(app.db.rag_demo_deletions.find({**query, "status": "DELETING"}))
 
 
-@router.delete("/knowledge-bases/{kb_id}", status_code=204)
+@router.delete("/knowledge-bases/{kb_id}", status_code=204, responses=error_responses(404))
 def delete_library(kb_id: Identifier, request: Request, identity: Current):
     app = request.app.state
     with app.account_lock:

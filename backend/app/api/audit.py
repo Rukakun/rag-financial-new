@@ -11,7 +11,7 @@ from pymongo.errors import PyMongoError
 from starlette.concurrency import run_in_threadpool
 
 from .auth import Admin
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses
 
 router = APIRouter()
 LOGGER = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def install_audit(app: FastAPI) -> None:
     app.add_middleware(AuditMiddleware)
 
 
-@router.get("/audit-events")
+@router.get("/audit-events", responses=error_responses(403))
 def list_events(
     request: Request, admin: Admin, user_id: Identifier | None = None, action: Identifier | None = None,
     trace_id: Identifier | None = None, since: AwareDatetime | None = None, until: AwareDatetime | None = None,

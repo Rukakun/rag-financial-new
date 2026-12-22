@@ -4,17 +4,18 @@ from contextlib import contextmanager, nullcontext
 from typing import Annotated
 
 from fastapi import APIRouter, Request
-from pydantic import Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.adapters.query_model import Meter, MeteredModel
 from app.pipelines.query.live_graph import live_graph
-from app.pipelines.query.plan import Options, Services
-from app.pipelines.query.recall import AccessInterrupted, AllFailed
+from app.pipelines.query.plan import Options, Services, Understanding
+from app.pipelines.query.ranking import Passage, Ranked
+from app.pipelines.query.recall import AccessInterrupted, AllFailed, RecallList
 from app.security.access_scope import ScopeDenied, calculate_scope
 
 from .auth import Current
 from .knowledge_bases import can_view_deleting_library
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses
 
 router = APIRouter()
 
@@ -22,6 +23,16 @@ router = APIRouter()
 class Experiment(Options):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)]
     kb_ids: list[Identifier] = Field(min_length=1, max_length=20)
+
+
+class ExperimentResult(BaseModel):
+    understanding: Understanding
+    lists: dict[str, RecallList]
+    ranking: list[Ranked]
+    context: list[Passage]
+    node_ms: dict[str, float]
+    rerank_status: str
+    trace_id: str
 
 
 @contextmanager
@@ -98,7 +109,9 @@ def execute(request, identity, payload, experiment, history=(), *, locked=False)
             raise ApiError(503, "DEPENDENCY_UNAVAILABLE", "问答服务暂不可用。") from error
 
 
-@router.post("/retrieval/experiments")
+@router.post("/retrieval/experiments", responses={
+    **error_responses(403, 404, 409), 200: {"model": ExperimentResult},
+})
 def run_experiment(payload: Experiment, request: Request, identity: Current):
     """仅返回实验白名单字段，排除服务配置、权限和运行对象。"""
     result = execute(request, identity, payload, True)

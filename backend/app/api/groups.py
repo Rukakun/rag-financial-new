@@ -8,9 +8,9 @@ from pydantic import BaseModel
 from pymongo import ReturnDocument
 
 from .auth import Admin
-from .contracts import ApiError, Identifier, Input
+from .contracts import ApiError, Identifier, Input, error_responses
 
-router = APIRouter(prefix="/groups")
+router = APIRouter(prefix="/groups", responses=error_responses(403))
 
 
 class GroupInput(Input):
@@ -45,7 +45,7 @@ def create_group(payload: GroupInput, request: Request, admin: Admin) -> Group:
     return Group(id=row["_id"], name=row["name"])
 
 
-@router.patch("/{group_id}")
+@router.patch("/{group_id}", responses=error_responses(404))
 def rename_group(group_id: Identifier, payload: GroupInput, request: Request, admin: Admin) -> Group:
     with request.app.state.account_lock:
         request.app.state.require_admin(admin)
@@ -57,7 +57,7 @@ def rename_group(group_id: Identifier, payload: GroupInput, request: Request, ad
     return Group(id=row["_id"], name=row["name"])
 
 
-@router.delete("/{group_id}", status_code=204)
+@router.delete("/{group_id}", status_code=204, responses=error_responses(404))
 def delete_group(group_id: Identifier, request: Request, admin: Admin) -> None:
     with request.app.state.account_lock:
         request.app.state.require_admin(admin)

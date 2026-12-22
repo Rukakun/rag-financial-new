@@ -10,9 +10,9 @@ from pymongo.errors import DuplicateKeyError
 from app.repositories.accounts import Account, Role
 from app.security.session_service import PASSWORDS
 from .auth import Admin, UserSummary, summary
-from .contracts import ApiError, Identifier, Input, NewPassword
+from .contracts import ApiError, Identifier, Input, NewPassword, error_responses
 
-router = APIRouter(prefix="/users")
+router = APIRouter(prefix="/users", responses=error_responses(403))
 
 
 class CreateUser(Input):
@@ -64,7 +64,7 @@ def list_users(
     return UserPage(items=items, total=users.count_documents({}))
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=error_responses(409))
 def create_user(payload: CreateUser, request: Request, admin: Admin) -> UserSummary:
     accounts = request.app.state.accounts
     password_hash = PASSWORDS.hash(payload.password)
@@ -77,7 +77,7 @@ def create_user(payload: CreateUser, request: Request, admin: Admin) -> UserSumm
     return summary(user)
 
 
-@router.patch("/{user_id}")
+@router.patch("/{user_id}", responses=error_responses(404, 409))
 def update_user(user_id: Identifier, payload: UpdateUser, request: Request, admin: Admin) -> UserSummary:
     accounts = request.app.state.accounts
     changes = payload.model_dump(exclude_unset=True)
@@ -100,7 +100,7 @@ def update_user(user_id: Identifier, payload: UpdateUser, request: Request, admi
     return summary(result)
 
 
-@router.put("/{user_id}/password", status_code=204)
+@router.put("/{user_id}/password", status_code=204, responses=error_responses(404, 409))
 def reset_password(user_id: Identifier, payload: ResetPassword, request: Request, admin: Admin) -> None:
     with request.app.state.account_lock:
         request.app.state.require_admin(admin)

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.security.access_scope import AccessScope, ScopeDenied, calculate_scope
 from app.security.session_service import Identity
 from .auth import Current
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses
 from .knowledge_bases import manage_library
 
 router = APIRouter()
@@ -101,7 +101,7 @@ def _available_document(request: Request, identity: Identity, document_id: str, 
     return visible[0]
 
 
-@router.get("/knowledge-bases/{kb_id}/documents")
+@router.get("/knowledge-bases/{kb_id}/documents", responses=error_responses(404))
 def list_documents(kb_id: Identifier, request: Request, identity: Current,
                    offset: Annotated[int, Query(ge=0)] = 0,
                    limit: Annotated[int, Query(ge=1, le=100)] = 30) -> DocumentPage:
@@ -119,7 +119,7 @@ def list_documents(kb_id: Identifier, request: Request, identity: Current,
                             total=len(records))
 
 
-@router.get("/documents/{document_id}")
+@router.get("/documents/{document_id}", responses=error_responses(404, 409))
 def read_document(document_id: Identifier, request: Request, identity: Current,
                   kb_id: Identifier | None = None) -> Document:
     app = request.app.state
@@ -170,7 +170,8 @@ def document_result(app, row):
                                    "graph_ready": row.get("graph_ready", False) and library.get("graph_enabled", True)})
 
 
-@router.get("/documents/{document_id}/chunks", response_model_exclude_unset=True)
+@router.get("/documents/{document_id}/chunks", response_model_exclude_unset=True,
+            responses=error_responses(403, 404, 409))
 def read_chunks(document_id: Identifier, request: Request, identity: Current,
                 kb_id: Identifier | None = None, offset: Annotated[int, Query(ge=0)] = 0,
                 limit: Annotated[int, Query(ge=1, le=100)] = 30) -> ChunkPage:

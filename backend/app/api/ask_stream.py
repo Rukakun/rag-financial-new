@@ -23,7 +23,7 @@ from app.security.conversation_access import review
 
 from .auth import Current
 from .conversations import memory_turns, turn_fields
-from .contracts import ApiError, Identifier, Input
+from .contracts import ApiError, Identifier, Input, error_responses, string_header
 from .experiments import Experiment, bind_services, get_scope
 
 router = APIRouter()
@@ -261,7 +261,14 @@ async def frames(app, user, turn, queue: Queue, token: Event, worker: Thread):
         token.set()
 
 
-@router.post("/conversations/{conversation_id}/stream")
+@router.post("/conversations/{conversation_id}/stream", response_class=StreamingResponse, responses={
+    **error_responses(404, 409),
+    200: {
+        "description": "SP-09 SSE。连接建立后以 error 帧报告流内错误，以 done 帧报告终态。",
+        "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        "headers": {"Cache-Control": string_header("no-store"), "X-Accel-Buffering": string_header("no")},
+    },
+})
 async def ask_stream(conversation_id: Identifier, payload: AskInput, request: Request, identity: Current):
     """预检通过后以 text/event-stream 返回本轮事件。"""
     user, turn, history, options, scope = await run_in_threadpool(

@@ -6,13 +6,18 @@ from fastapi import APIRouter, Request, Response
 
 from app.pipelines.ingest.upload_files import figure_path, original_path
 from .auth import Current
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses, string_header
 from .txt_documents import _available_document, require_same_access
 
 router = APIRouter()
+FILE_BYTES = {"schema": {"type": "string", "format": "binary"}}
 
 
-@router.get("/documents/{document_id}/file")
+@router.get("/documents/{document_id}/file", response_class=Response, responses={
+    **error_responses(403, 404, 409),
+    200: {"content": {"application/pdf": FILE_BYTES, "text/plain": FILE_BYTES},
+          "headers": {"Content-Disposition": string_header("内联预览及原始文件名。")}},
+})
 def read_original(document_id: Identifier, request: Request, identity: Current, kb_id: Identifier | None = None):
     app = request.app.state
     with app.account_lock:
@@ -28,7 +33,10 @@ def read_original(document_id: Identifier, request: Request, identity: Current, 
     return Response(content=content, media_type=mime, headers=headers)
 
 
-@router.get("/documents/{document_id}/assets/{asset_id}")
+@router.get("/documents/{document_id}/assets/{asset_id}", response_class=Response, responses={
+    **error_responses(403, 404, 409),
+    200: {"content": {"image/png": FILE_BYTES}},
+})
 def read_asset(document_id: Identifier, asset_id: Identifier, request: Request, identity: Current,
                kb_id: Identifier | None = None):
     app = request.app.state

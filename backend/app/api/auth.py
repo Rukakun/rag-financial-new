@@ -3,17 +3,27 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from app.repositories.accounts import Account, Role
 from app.security.session_service import LIFETIME, Identity, InvalidCredentials, verify_password
-from .contracts import ApiError, Identifier, Input, NewPassword, Password
+from .contracts import ApiError, Identifier, Input, NewPassword, Password, error_responses, string_header
 
 router = APIRouter(prefix="/auth")
-bearer = HTTPBearer(auto_error=False)
+bearer = HTTPBearer(bearerFormat="JWT", auto_error=False)
 COOKIE = "rag_demo_refresh"
 COOKIE_PATH = "/api/v1/auth"
+refresh_cookie = APIKeyCookie(name=COOKIE, scheme_name="RefreshCookie", auto_error=False)
+
+SET_REFRESH_COOKIE = string_header(f"设置、轮换或清除 HttpOnly Cookie {COOKIE}。")
+TOKEN_HEADERS = {"Set-Cookie": SET_REFRESH_COOKIE, "Cache-Control": string_header("no-store")}
+
+
+def origin_parameter(*, required: bool) -> dict:
+    """声明由同源校验读取的请求头，保留当前 403 行为。"""
+    return {"parameters": [{"name": "Origin", "in": "header", "required": required,
+                            "description": "如有提供，必须与部署配置的源一致。", "schema": {"type": "string"}}]}
 
 
 class Login(Input):
@@ -85,7 +95,8 @@ def login_result(request: Request, response: Response, identity: Identity, refre
     return LoginResult(access_token=token, user=summary(identity.user))
 
 
-@router.post("/login")
+@router.post("/login", responses={**error_responses(401, 403), 200: {"headers": TOKEN_HEADERS}},
+             openapi_extra=origin_parameter(required=False))
 def login(payload: Login, request: Request, response: Response) -> LoginResult:
     if "origin" in request.headers:
         require_origin(request)
@@ -93,17 +104,19 @@ def login(payload: Login, request: Request, response: Response) -> LoginResult:
     return login_result(request, response, identity, refresh)
 
 
-@router.post("/refresh")
-def refresh(request: Request, response: Response) -> LoginResult:
+@router.post("/refresh", responses={**error_responses(403), 200: {"headers": TOKEN_HEADERS}},
+             openapi_extra=origin_parameter(required=True))
+def refresh(request: Request, response: Response, token: Annotated[str | None, Depends(refresh_cookie)]) -> LoginResult:
     require_origin(request)
-    token = request.cookies.get(COOKIE)
     if not token:
         raise InvalidCredentials
     identity, next_token = request.app.state.sessions.refresh(token)
     return login_result(request, response, identity, next_token)
 
 
-@router.post("/logout", status_code=204)
+@router.post("/logout", status_code=204, responses={
+    **error_responses(403), 204: {"headers": {"Set-Cookie": SET_REFRESH_COOKIE}},
+}, openapi_extra=origin_parameter(required=True))
 def logout(request: Request, response: Response, identity: Current) -> None:
     require_origin(request)
     request.app.state.sessions.logout(identity)
@@ -116,7 +129,7 @@ def me(identity: Current) -> UserSummary:
     return summary(identity.user)
 
 
-@router.put("/password", status_code=204)
+@router.put("/password", status_code=204, responses=error_responses(409))
 def change_password(payload: ChangePassword, request: Request, identity: Current) -> None:
     if not verify_password(identity.user.password_hash, payload.old_password):
         raise InvalidCredentials

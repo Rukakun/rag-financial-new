@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, Request
 
 from app.repositories.permissions import DocumentRule, Grant, Permissions
 from .auth import Admin
-from .contracts import ApiError, Identifier
+from .contracts import ApiError, Identifier, error_responses
 
 router = APIRouter()
 
@@ -24,7 +24,7 @@ def existing_document(permissions: Permissions, document_id: str, kb_id: str | N
     return rows[0]["_id"]
 
 
-@router.get("/knowledge-bases/{kb_id}/grants")
+@router.get("/knowledge-bases/{kb_id}/grants", responses=error_responses(403, 404))
 def get_grants(kb_id: Identifier, request: Request, admin: Admin) -> list[Grant]:
     permissions = request.app.state.permissions
     if not permissions.library_exists(kb_id):
@@ -32,7 +32,7 @@ def get_grants(kb_id: Identifier, request: Request, admin: Admin) -> list[Grant]
     return permissions.read_grants(kb_id)
 
 
-@router.put("/knowledge-bases/{kb_id}/grants")
+@router.put("/knowledge-bases/{kb_id}/grants", responses=error_responses(403, 404))
 def replace_grants(kb_id: Identifier, grants: Annotated[list[Grant], Body(max_length=200)],
                    request: Request, admin: Admin) -> list[Grant]:
     permissions = request.app.state.permissions
@@ -48,7 +48,7 @@ def replace_grants(kb_id: Identifier, grants: Annotated[list[Grant], Body(max_le
     return grants
 
 
-@router.get("/documents/{document_id}/permissions")
+@router.get("/documents/{document_id}/permissions", responses=error_responses(403, 404, 409))
 def get_document_rule(document_id: Identifier, request: Request, admin: Admin,
                       kb_id: Identifier | None = None) -> DocumentRule:
     permissions = request.app.state.permissions
@@ -56,7 +56,7 @@ def get_document_rule(document_id: Identifier, request: Request, admin: Admin,
     return permissions.read_rules(key["kb"], (key["doc"],)).get(key["doc"], DocumentRule())
 
 
-@router.put("/documents/{document_id}/permissions")
+@router.put("/documents/{document_id}/permissions", responses=error_responses(403, 404, 409))
 def replace_document_rule(document_id: Identifier, rule: DocumentRule, request: Request,
                           admin: Admin, kb_id: Identifier | None = None) -> DocumentRule:
     permissions = request.app.state.permissions

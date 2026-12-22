@@ -4,9 +4,11 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Event, Lock, RLock, Thread
+from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
+from pydantic import BaseModel
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 from pymongo.write_concern import WriteConcern
@@ -24,7 +26,15 @@ from app.security.session_service import PASSWORDS, Identity, InvalidCredentials
 from . import experiments
 from . import audit, auth, conversations, document_files, groups, ingest_deletions, ingest_tasks, knowledge_bases, permissions, txt_documents, txt_query, users
 from . import ask_stream
-from .contracts import ApiError, install_contracts
+from .contracts import ApiError, error_responses, install_contracts
+from .openapi import install_openapi
+
+
+class Health(BaseModel):
+    """公开健康摘要。"""
+
+    status: Literal["ok", "unavailable"]
+    trace_id: str
 
 
 def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | None = None,
@@ -62,7 +72,7 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
             if close_db is not None:
                 close_db()
 
-    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = build_http_app(lifespan=lifespan)
     app.state.accounts = accounts
     app.state.sessions = sessions
     app.state.origin = origin
@@ -78,7 +88,15 @@ def create_app(db, *, secret: str, origin: str, bootstrap: tuple[str, str] | Non
     app.state.ingest_wakeup = Event()
     app.state.upload_root = upload_root or PROJECT_ROOT / "runtime/uploads"
     install_identity_checks(app, accounts)
+    return app
+
+
+def build_http_app(*, lifespan=None) -> FastAPI:
+    """共用 HTTP 路由装配，离线导出时无需初始化服务依赖。"""
+    app = FastAPI(title="金融智能知识库", version="0.2.0", lifespan=lifespan,
+                  docs_url=None, redoc_url=None, openapi_url=None)
     install_routes(app)
+    install_openapi(app)
     return app
 
 
@@ -102,13 +120,16 @@ def install_identity_checks(app: FastAPI, accounts: Accounts) -> None:
 
 
 def install_routes(app: FastAPI) -> None:
-    """注册身份、授权管理和受保护的 TXT 入口。"""
+    """注册身份、授权管理、入库及问答入口。"""
     install_contracts(app)
     audit.install_audit(app)
     for module in (auth, users, groups, permissions, audit, txt_documents, txt_query, experiments, conversations, ask_stream, knowledge_bases, ingest_tasks, document_files, ingest_deletions):
-        app.include_router(module.router, prefix="/api/v1")
+        app.include_router(module.router, prefix="/api/v1", responses=error_responses(500, 503))
 
-    @app.get("/api/v1/health")
+    @app.get("/api/v1/health", response_model=Health, responses={
+        **error_responses(500),
+        503: {"model": Health, "description": "核心依赖不可用。"},
+    })
     def health(request: Request, response: Response):
         try:
             request.app.state.db.command("ping")

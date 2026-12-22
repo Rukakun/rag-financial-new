@@ -11,7 +11,7 @@ from app.repositories.accounts import Account
 from app.repositories.conversations import DEFAULT_TITLE, Conversation, Source, Turn, source_key
 from app.security.conversation_access import Reviewed, review
 from .auth import Current
-from .contracts import ApiError, Identifier, Input
+from .contracts import ApiError, Identifier, Input, error_responses
 from .txt_documents import scope_for
 
 router = APIRouter(prefix="/conversations")
@@ -34,7 +34,7 @@ class ConversationPage(BaseModel):
     total: int
 
 
-class Citation(BaseModel):
+class CitationLocation(BaseModel):
     n: int
     knowledge_base_id: str
     document_id: str
@@ -46,6 +46,9 @@ class Citation(BaseModel):
     page: int | None = None
     section: str | None = None
     asset_id: str | None = None
+
+
+class Citation(CitationLocation):
     available: bool = True
 
 
@@ -136,7 +139,7 @@ def _turn_view(turn: Turn, reviewed: Reviewed) -> TurnView:
                     created_at=turn.created_at)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=error_responses(404))
 def create_conversation(payload: ConversationInput, request: Request, identity: Current) -> ConversationView:
     """要求全部选库可读，新会话不继承任何上下文。"""
     app = request.app.state
@@ -162,7 +165,7 @@ def list_conversations(request: Request, identity: Current, offset: Annotated[in
     return ConversationPage(items=items, total=total)
 
 
-@router.get("/{conversation_id}/turns")
+@router.get("/{conversation_id}/turns", responses=error_responses(404))
 def list_turns(conversation_id: Identifier, request: Request, identity: Current,
                offset: Annotated[int, Query(ge=0)] = 0,
                limit: Annotated[int, Query(ge=1, le=100)] = 30) -> TurnPage:
@@ -178,7 +181,7 @@ def list_turns(conversation_id: Identifier, request: Request, identity: Current,
                     total=len(visible))
 
 
-@router.delete("/{conversation_id}", status_code=204)
+@router.delete("/{conversation_id}", status_code=204, responses=error_responses(404, 409))
 def delete_conversation(conversation_id: Identifier, request: Request, identity: Current) -> None:
     """仅清理本人会话及轮次，存在活动生成时先停止。"""
     app = request.app.state

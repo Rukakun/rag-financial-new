@@ -4,13 +4,13 @@ from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
-from pydantic import Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.pipelines.query.txt_answer import answer_txt
 from .auth import Current
-from .conversations import memory_turns, record_turn
+from .conversations import CitationLocation, memory_turns, record_turn
 from .experiments import Experiment, execute, foreground
-from .contracts import ApiError, Identifier, Input
+from .contracts import ApiError, Identifier, Input, error_responses
 from .txt_documents import require_same_access, scope_for
 
 router = APIRouter()
@@ -23,7 +23,16 @@ class QueryTxt(Input):
     conversation_id: Identifier | None = None
 
 
-@router.post("/query/txt")
+class TxtQueryResult(BaseModel):
+    answer: str
+    kind: Literal["EVIDENCE", "PARTIAL", "NO_EVIDENCE", "CLARIFY", "CHAT"]
+    citations: list[CitationLocation]
+    trace_id: str
+
+
+@router.post("/query/txt", responses={
+    **error_responses(403, 404, 409), 200: {"model": TxtQueryResult},
+})
 def query_documents(payload: QueryTxt, request: Request, identity: Current):
     """固定初始范围，并在外部调用与回答交付前复核。"""
     if len(set(payload.kb_ids)) != len(payload.kb_ids):

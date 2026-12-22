@@ -26,6 +26,37 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class Error(BaseModel):
+    """SP-01 公共 HTTP 错误。"""
+
+    trace_id: str
+    code: str
+    message: str
+
+
+ERROR_DESCRIPTIONS = {
+    400: "请求正文无法解析。",
+    401: "登录信息无效或会话已失效。",
+    403: "缺少操作权限、访问范围已撤销或请求来源不受信任。",
+    404: "资源不可用。",
+    409: "资源状态冲突或前台运行名额已占用。",
+    413: "文件超过大小上限。",
+    422: "请求字段、参数组合或数据范围无效。",
+    500: "服务处理失败。",
+    503: "依赖服务、审计或清理暂时不可用。",
+}
+
+
+def error_responses(*statuses: int) -> dict:
+    """将路由实际可以返回的错误登记为公共响应。"""
+    return {status: {"description": ERROR_DESCRIPTIONS[status], "model": Error} for status in statuses}
+
+
+def string_header(description: str) -> dict:
+    """声明 HTTP 字符串响应头。"""
+    return {"description": description, "schema": {"type": "string"}}
+
+
 class ApiError(Exception):
     """可安全向调用方显示的业务错误。"""
 

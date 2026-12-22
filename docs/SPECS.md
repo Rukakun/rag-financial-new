@@ -2,6 +2,8 @@
 
 **使用顺序**　[Demo PRD](PRD_Demo.md) 定义范围，[权限设计](PERMISSIONS.md) 定义角色与数据边界，[架构](../ARCHITECTURE.md) 说明代码组织。本文约定接口、跨字段条件和失败语义。实现接口后从 FastAPI 导出 OpenAPI，与本规格逐项核对。
 
+**P6-04 实现核对**　前端联调使用[离线导出的 OpenAPI](../backend/app/api/README.md#导出-openapi)。当前前台繁忙为 `409 RUN_BUSY`，入库队列满为 `503 QUEUE_FULL`，不支持的文件类型或解析器为 `422 INVALID_INPUT`。健康检查目前根据 MongoDB 探测返回公开摘要，管理员组件详情仍待实现。
+
 **适用环境**　仅本机、多账号、公开资料。示例使用虚构机构与测试数字。下列均为待实现规格。
 
 ## SP-01　公共契约与读写规则

@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P6-03 已接入会话 SSE、断连停止、故障降级与在途撤权。P6-04 待补齐 OpenAPI 契约检查。远程服务验证见[验收记录](ACCEPTANCE.md)。
+**当前阶段**　P6 后端已完成 OpenAPI 契约导出与核对，下一张任务卡为 P7-01 前端骨架。远程服务验证见[验收记录](ACCEPTANCE.md)。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -120,7 +120,7 @@ uv run --locked --offline ruff check backend tests
 | P6-01 | 完成 | 本人会话、三轮记忆和失权依赖 | DM-10，AT-08、10，PT-06～07 |
 | P6-02 | 完成 | 有据回答、澄清、拒答、引用校验 | DM-09，AT-08～09，BT-08 |
 | P6-03 | 完成 | SSE、停止、故障降级、在途撤权与终态 | ASGI 断连、发送中撤权、部分降级与全通道失败有自动化覆盖。真实 SSE 记录见验收文档 |
-| P6-04 | 待办 | 导出 OpenAPI，逐操作检查响应、鉴权、追踪头和错误 | 覆盖原 20 项及 SP-12 新增接口 |
+| P6-04 | 完成 | 导出 OpenAPI，逐操作检查响应、鉴权、追踪头和错误 | 覆盖原 20 项、SP-12 的 18 项和 TXT 兼容接口。离线导出与测试命令见 [API 说明](../backend/app/api/README.md#导出-openapi)，实现差异见 [规格](SPECS.md) |
 | P7-01 | 待办 | Vue 3、Vite、Element Plus、Pinia、路由、请求与流解析 | SP-09～10，BT-04 |
 | P7-02 | 待办 | 登录、个人中心、系统管理、授权与审计界面 | DM-12～14，PT-01～04、08 |
 | P7-03 | 待办 | 知识库管理、任务、切片、PDF、图表预览 | DM-01～05，AT-01～04 |
