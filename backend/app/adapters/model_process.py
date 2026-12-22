@@ -1,5 +1,6 @@
 """等待模型子进程时定期复核请求状态，异常时回收子进程。"""
 
+import os
 import subprocess
 from time import monotonic
 
@@ -9,8 +10,9 @@ def run_model_process(command, payload, timeout, check=None) -> str:
     if check is not None:
         check()
     deadline = monotonic() + timeout
+    environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, encoding="utf8") as process:
+                          stderr=subprocess.DEVNULL, encoding="utf8", env=environment) as process:
         try:
             data = payload
             while True:

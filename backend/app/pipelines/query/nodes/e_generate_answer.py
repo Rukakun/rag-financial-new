@@ -13,7 +13,7 @@ def answer(state: LiveState):
         return {"answer": TxtAnswer(CHAT_TEXT, kind="CHAT")}
     if plan.clarify:
         return {"answer": TxtAnswer(CLARIFY_TEXT, kind="CLARIFY")}
-    evidence = tuple(hit.locator for hit in state["selected"] if hit.locator)
+    evidence = tuple(hit.locator or hit for hit in state["selected"] if hit.locator or hit.url)
     return {"answer": select_answer(plan.resolved, evidence, services.model, services.check)}
 
 

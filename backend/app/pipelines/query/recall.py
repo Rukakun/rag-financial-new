@@ -94,9 +94,9 @@ def schedule_vectors(pool, jobs, state, rows):
         for i, name in enumerate(texts):
             limit = options.top_k.hyde if name == "dense.hyde" else options.top_k.dense
             jobs[name] = pool.submit(attempt, run, "dense", i, limit)
-    if "sparse" in options.channels:
+    if hybrid and "sparse" in options.channels:
         jobs["sparse.raw"] = pool.submit(attempt, run, "sparse", 0, options.top_k.sparse)
-    if "bm25" in options.channels:
+    if hybrid and "bm25" in options.channels:
         jobs["bm25.raw"] = pool.submit(attempt, vector_hits, services, hybrid, "bm25",
                                         question, options.top_k.bm25)
 
@@ -127,6 +127,10 @@ def retrieve(state: PlanState):
             else:
                 results["graph.path"] = RecallList("skipped", "NO_ENTITIES")
         schedule_vectors(pool, jobs, state, rows)
+        for channel in ("sparse", "bm25"):
+            name = f"{channel}.raw"
+            if channel in options.channels and name not in jobs:
+                results[name] = RecallList("skipped", "NO_COMPATIBLE_INDEX")
         for name, future in jobs.items():
             results[name] = future.result()
     services.check()

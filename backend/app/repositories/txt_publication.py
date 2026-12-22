@@ -5,6 +5,7 @@ from math import isclose
 
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
+from app.pipelines.ingest.document_metadata import TABLE_YEAR
 from app.pipelines.ingest.state import IngestState, PublishedResult
 from . import hybrid_milvus
 from .txt_index import TxtIndex
@@ -74,6 +75,8 @@ class TxtPublication:
             "embedding_dimensions": len(state.embeddings[0].values),
             "chunk_count": result.indexed_chunk_count, "relation_count": result.relation_count,
             "warnings": list(state.warnings), "graph_ready": state.graph_ready,
+            "table_years": sorted({int(year) for chunk in state.chunks if chunk.page is not None
+                                   for year in TABLE_YEAR.findall(chunk.text)}),
             **asdict(state.metadata),
         }
         try:

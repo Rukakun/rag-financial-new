@@ -69,3 +69,19 @@ uv run --locked --offline --directory backend python -X utf8 -m app.cli.check_da
 ```
 
 MongoDB 读取 `MONGO_URL` 和 `MONGO_DB_NAME`，Milvus 读取 `MILVUS_URL` 和可选的 `MILVUS_TOKEN`，Neo4j 读取 `NEO4J_URI`、`NEO4J_USER`、`NEO4J_PASSWORD` 和可选的 `NEO4J_DATABASE`。裸 Neo4j 地址按 Bolt 直连。三项写入、验证和清理全部通过时返回 0，任一失败返回 1，配置文件加载失败返回 2。清理失败可通过日志的 `probe_id` 定位对应临时资源。
+
+## 真实服务回归
+
+先运行依赖探测，再按[本机 API](backend/app/api/README.md)和[前端运行说明](frontend/README.md)启动。当前采用托管 API。启动环境和环境文件中留空 `BGE_PYTHON`，设置 `RERANK_PROVIDER=api` 和 `TEXT_RERANK_MODEL=qwen3.7-text-rerank`。联网和在线重排分别需要安装 `mcp` 和 `dashscope` 的 Python，可用 `MCP_PYTHON`、`RERANK_PYTHON` 显式指定。此配置新建 Dense 索引。已有 BGE-M3 三路索引需要兼容的编码器，GPU 服务器上的 Dense、Sparse 和重排服务待接入。
+
+按 [SP-11](docs/SPECS.md#sp-11验收追踪与补充测试) 使用独立的测试库与公开样本，保留 Trace ID、页码、任务终态及删除回查结果。P8-01 的实测与待补用例见[验收记录](docs/ACCEPTANCE.md#p8-01-回归)。
+
+Windows 默认临时目录不可写时，可从仓库根目录为本次运行单独指定临时目录。
+
+```powershell
+$testTemp = 'runtime/pytest-' + [guid]::NewGuid().ToString('N')
+uv run --locked --offline pytest -q --basetemp $testTemp
+uv run --locked --offline ruff check backend tests
+npm --prefix frontend test
+npm --prefix frontend run build
+```

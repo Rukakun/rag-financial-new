@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。P6-01 已接入本人会话、轮次来源依赖和三轮记忆，见 [memory.py](backend/app/pipelines/query/memory.py)。P6-02 已接入五类回答与逐条引用校验，见 [answer_text.py](backend/app/pipelines/query/answer_text.py)。原 graph.py 运行离线样例。远程三路召回与本地重排待补验。环境初始化见 [README](README.md)。
+**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。P6-01 已接入本人会话、轮次来源依赖和三轮记忆，见 [memory.py](backend/app/pipelines/query/memory.py)。P6-02 已接入五类回答与逐条引用校验，见 [answer_text.py](backend/app/pipelines/query/answer_text.py)。原 graph.py 运行离线样例。三路召回与线上重排已实测。当前开发使用 Embedding 和 Rerank API，GPU 服务待接入。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 

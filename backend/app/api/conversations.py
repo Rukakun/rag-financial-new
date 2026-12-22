@@ -8,9 +8,10 @@ from pydantic import BaseModel, Field
 
 from app.pipelines.query.memory import select_memory
 from app.repositories.accounts import Account
-from app.repositories.conversations import DEFAULT_TITLE, Conversation, Source, Turn, source_key
+from app.repositories.conversations import DEFAULT_TITLE, Conversation, Source, Turn
 from app.security.conversation_access import Reviewed, review
 from .auth import Current
+from .conversation_citations import Citation, WebCitation, store_citations, turn_citations
 from .contracts import ApiError, Identifier, Input, error_responses
 from .txt_documents import scope_for
 
@@ -34,24 +35,6 @@ class ConversationPage(BaseModel):
     total: int
 
 
-class CitationLocation(BaseModel):
-    n: int
-    knowledge_base_id: str
-    document_id: str
-    chunk_id: str
-    filename: str
-    paragraph: int
-    start_line: int
-    end_line: int
-    page: int | None = None
-    section: str | None = None
-    asset_id: str | None = None
-
-
-class Citation(CitationLocation):
-    available: bool = True
-
-
 class TurnView(BaseModel):
     id: str
     question: str
@@ -59,7 +42,7 @@ class TurnView(BaseModel):
     status: str
     kind: str | None = None
     kb_ids: list[str]
-    citations: list[Citation]
+    citations: list[Citation | WebCitation]
     trace_id: str
     created_at: datetime
 
@@ -80,10 +63,11 @@ def turn_fields(result: dict | None, status: str, trace_id: str) -> dict:
     answer = result["answer"] if result else None
     evidence = [hit.locator for hit in result.get("selected", ()) if hit.locator] if result else []
     sources = [Source(**{key: getattr(item, key) for key in Source.model_fields}) for item in evidence]
+    cited, web_sources = store_citations(answer)
     return {"answer": answer.answer if answer else "", "status": status,
             "kind": answer.kind if answer else None,
             "sources": [source.model_dump() for source in sources],
-            "cited": [source_key(item) for item in answer.citations] if answer else [],
+            "cited": cited, "web_sources": web_sources,
             "trace_id": trace_id}
 
 
@@ -126,16 +110,8 @@ def _conversation_view(conversation: Conversation, title: str) -> ConversationVi
 def _turn_view(turn: Turn, reviewed: Reviewed) -> TurnView:
     """按引用编号还原出处，并标记已删除的来源。"""
     removed = reviewed.removed.get(turn.id, frozenset())
-    by_key = {source_key(item): item for item in turn.sources}
-    citations = []
-    for number, key in enumerate(turn.cited, 1):
-        source = by_key.get(key)
-        if source is not None:
-            citations.append(Citation(
-                n=number, available=(source.knowledge_base_id, source.document_id) not in removed,
-                **source.model_dump()))
     return TurnView(id=turn.id, question=turn.question, answer=turn.answer, status=turn.status,
-                    kind=turn.kind, kb_ids=turn.kb_ids, citations=citations, trace_id=turn.trace_id,
+                    kind=turn.kind, kb_ids=turn.kb_ids, citations=turn_citations(turn, removed), trace_id=turn.trace_id,
                     created_at=turn.created_at)
 
 

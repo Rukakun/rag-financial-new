@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+TABLE_YEAR = re.compile(r"\| ((?:19|20)\d{2}) \| [+-]?\d[\d,]*(?:\.\d+)?%?$", re.MULTILINE)
 COMPANY = re.compile(r"^([\u4e00-\u9fff]{2,20}?(?:银行|证券|保险|基金|股份有限公司))(?=[\s_\-（(0-9])")
 TYPES = {"半年度报告": "半年报", "半年报": "半年报", "年度报告": "年报", "年报": "年报", "季度报告": "季报"}
 

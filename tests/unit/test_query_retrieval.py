@@ -17,6 +17,21 @@ from app.repositories.query_graph import paths
 from app.repositories.query_sources import Edge, Hit, publications, vector_hits
 
 
+def test_comparison_year_matches_only_authorized_reports_with_that_column():
+    db = mongomock.MongoClient().demo
+    for doc in ("annual", "legacy", "secret"):
+        row = dict(knowledge_base_id="kb", task_id=doc, document_id=doc, year=2024,
+                   status="READY", vector_collection=doc, embedding_model="m", embedding_dimensions=1)
+        if doc != "legacy":
+            row["table_years"] = [2023, 2024]
+        db.rag_demo_txt_publications.insert_one(row)
+    index = SimpleNamespace(mongo=lambda: nullcontext(db))
+    scope = SimpleNamespace(document_ids={"kb": {"annual", "legacy"}})
+    assert [row.document_id for row in publications(index, scope, [2023])] == ["annual"]
+    assert len(publications(index, scope, [2024])) == 2
+    assert not publications(index, scope, [2022])
+
+
 def test_hidden_documents_excluded_before_all_three_searches():
     db = mongomock.MongoClient().demo
     for doc in ("visible", "secret"):
@@ -98,3 +113,22 @@ def test_access_failures_and_no_working_channel(monkeypatch):
     with pytest.raises(AllFailed):
         live_graph.invoke({"question": "你好", "options": Options(channels=["web"], web=True),
                            "experiment": True, "services": services})
+
+
+def test_legacy_indexes_do_not_mask_dense_failure(monkeypatch):
+    services = SimpleNamespace(check=lambda: None, scope=None, index=SimpleNamespace(config=None), model=None)
+    monkeypatch.setattr(a_understand_query, "complete", lambda *_: '{"intent":"KNOWLEDGE"}')
+    monkeypatch.setattr(recall, "publications", lambda *_: [SimpleNamespace(index_kind="legacy_dense")])
+    options = Options(mode="fast", channels=["sparse", "bm25"])
+    state = {"question": "问题", "options": options, "experiment": True, "services": services}
+    result = live_graph.invoke(state)
+    assert result["lists"]["sparse.raw"].reason == "NO_COMPATIBLE_INDEX"
+    assert result["lists"]["bm25.raw"].status == "skipped"
+    monkeypatch.setattr(recall, "encode", lambda *_: [None])
+
+    def failed(*_):
+        raise RuntimeError("Milvus unavailable")
+
+    monkeypatch.setattr(recall, "vector_hits", failed)
+    with pytest.raises(AllFailed):
+        live_graph.invoke({**state, "options": Options(mode="fast", channels=["dense", "sparse", "bm25"])})

@@ -12,11 +12,13 @@ export interface Conversation {
   updated_at: string
 }
 
-interface HistoryCitation extends NonNullable<Citation['locator']> {
+interface LocalHistoryCitation extends NonNullable<Citation['locator']> {
   n: number
   knowledge_base_id: string
   available: boolean
 }
+
+type HistoryCitation = LocalHistoryCitation | (Citation & { kind: 'web'; locator: null; url: string })
 
 export interface Turn {
   id: string
@@ -45,6 +47,7 @@ export const deleteConversation = (id: string, signal: AbortSignal) =>
 
 /** 历史引用为平铺结构，和流内来源统一后交给同一预览组件。 */
 export function historyCitation(item: HistoryCitation): Citation {
+  if ('kind' in item) return item
   return {
     n: item.n, kind: item.asset_id ? 'figure' : 'text', title: item.filename,
     locator: item, url: null, published_at: null, available: item.available,

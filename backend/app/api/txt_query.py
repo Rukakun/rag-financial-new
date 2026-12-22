@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.pipelines.query.txt_answer import answer_txt
 from .auth import Current
-from .conversations import CitationLocation, memory_turns, record_turn
+from .conversation_citations import CitationLocation
+from .conversations import memory_turns, record_turn
 from .experiments import Experiment, execute, foreground
 from .contracts import ApiError, Identifier, Input, error_responses
 from .txt_documents import require_same_access, scope_for

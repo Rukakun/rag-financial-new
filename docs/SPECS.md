@@ -176,6 +176,7 @@ POST `/retrieval/experiments` 返回 200 ExperimentResult，调用到证据构�
 - text 和 table 包含 locator，figure 还要有 asset_id，web 必须具有有效 HTTP(S) url 且 locator 为 null。本地来源 url 为 null。未知日期 published_at 为 null。不存在的原文链接不自动改跳其他文档。
 - PDF 使用文档 ID 获取文件并跳到物理页；无页码时显示章节与段落。图表卡片区分原图与模型生成描述。网页以可读标题展示域名及日期。安全渲染 Markdown，禁止内联脚本及任意本地路径。
 - 本地 SSE 引用的 locator 包含 knowledge_base_id、start_line 和 end_line。原文切片请求可在 `GET /documents/{document_id}/chunks` 传 chunk_id 和 kb_id，在当前已授权发布范围内定位指定切片。
+- 历史接口保留本地引用的平铺定位字段。历史网页引用保留 `n`、`kind=web`、`title`、`url`、`published_at` 与 `available`，`locator` 为 null。网页原文链接取自当轮检索返回的地址。
 - 证据不足且检索正常时，直接返回缺失项说明，可正常完成。部分证据只支持部分结论时，回答有据部分并解释缺口。发生冲突时列出来源和报告期，不能自行计算或替代财务口径。无可靠新资料时禁止宣称掌握最新结论。
 
 ## SP-09　SSE 与异常终态（DM-09～10）
@@ -271,7 +272,7 @@ data: {"trace_id":"tr_12","turn_id":"turn_12","seq":3,"event":"done","data":{"st
 | BT-03 | 选库为空、指定不存在库，或实验关闭联网却勾选 web | 分别返回 422、404、422，不产生无范围检索或搜索调用 |
 | BT-04 | 分包读取中文流，并在第二条正文前停止，随后新开会话 | 无乱码与重复内容，中断状态可查，下次不继承旧问答 |
 | BT-05 | 用 SP-05 固定输入、重复 key、非法重排索引运行 | RRF 值在误差内，重复不增票，重排异常回退融合顺序 |
-| BT-06 | 同一小样本分别切换本地与 API 的 Embedding、Reranker | 验证输出顺序与维度；不兼容编码阻止混用；更换重排不重建向量 |
+| BT-06 | 同一小样本分别切换托管 API 与自部署 GPU 服务的 Embedding、Reranker | 验证输出顺序与维度；不兼容编码阻止混用；更换重排不重建向量 |
 | BT-07 | 共享实体两份文档，删一份并使 Neo4j 清理暂时失败 | 立即读不到被删证据，其他来源仍有效；再次删除可完成清理 |
 | BT-08 | HyDE 生成虚构金额，原文没有对应值 | 假设文本只进入检索编码与实验详情，回答不引用或复述该金额 |
 

@@ -59,8 +59,9 @@ def web_hits(config, question, *, check=None):
         if not title or not snippet or address.username or address.password:
             continue
         key = str(address).split("#")[0]
+        published_at = page.get("publish_time") or page.get("date")
         hits.setdefault(key, Hit(key, snippet[:2000], 1 / (1 + len(hits)), url=key,
-                                 title=title, published_at=page.get("publish_time") or page.get("date") or None))
+                                 title=title, published_at=published_at if isinstance(published_at, str) else None))
     return list(hits.values())[:5]
 
 

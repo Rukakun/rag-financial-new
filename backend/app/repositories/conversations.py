@@ -29,6 +29,14 @@ class Source(BaseModel):
     asset_id: str | None = None  # 可回查原图
 
 
+class WebSource(BaseModel):
+    """网页引用的元数据。"""
+
+    url: str  # 规范化 HTTP(S) 地址
+    title: str  # 搜索结果标题
+    published_at: str | None = None  # 公开发布日期
+
+
 class Turn(BaseModel):
     """一轮问答及其依赖，用于历史读取和记忆选取。"""
 
@@ -40,6 +48,7 @@ class Turn(BaseModel):
     kind: TurnKind | None = None  # 回答类型，未完成轮次为空
     kb_ids: list[str]  # 本轮选库
     sources: list[Source]  # 实际送入模型的全部本地来源
+    web_sources: list[WebSource] = []  # 被引用的网页
     cited: list[str]  # 回答引用编号对应的来源键
     memory_turn_ids: list[str]  # 本轮使用的记忆轮次
     trace_id: str  # 本轮追踪标识

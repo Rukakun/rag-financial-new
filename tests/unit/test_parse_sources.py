@@ -5,6 +5,7 @@ from hashlib import sha256
 from json import dumps
 
 import pymupdf
+import pytest
 
 from app.pipelines.ingest.nodes.a_validate_document import NodeValidateDocument
 from app.pipelines.ingest.nodes.b_parse_document import NodeParseDocument
@@ -74,6 +75,28 @@ def test_pdf_table_bookmark_and_running_header(tmp_path):
     assert (table.page, table.section) == (2, "Financials")
     assert "Metric | CNY million" in table.text
     assert all("Running header" not in chunk.text for chunk in chunks)
+
+
+@pytest.mark.parametrize("year, x, aligned", [("2023", 300, True), ("2024", 300, False), ("2023", 240, False)])
+def test_pdf_horizontal_rules_require_unique_aligned_years(tmp_path, year, x, aligned):
+    """模拟横线财务表，重复或错列的年份必须保留原始文本。"""
+    path = tmp_path / "annual.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((200, 94), "2024")
+        page.insert_text((x, 94), year)
+        for y in range(100, 226, 25):
+            page.draw_line((60, y), (360, y))
+        page.insert_text((70, 118), "CNY million")
+        for i, metric in enumerate(("Revenue", "Profit", "Assets", "Loans")):
+            for column, value in ((70, metric), (200, "123,456"), (300, "100,001")):
+                page.insert_text((column, 143 + i * 25), value)
+        pdf.save(path)
+    text = "\n".join(chunk.text for chunk in parse(path))
+    assert text.count("100,001") == 4
+    assert "Profit" in text and "CNY million" in text
+    assert ("CNY million | Profit | 2024 | 123,456" in text) is aligned
+    assert ("CNY million | Profit | 2023 | 100,001" in text) is aligned
 
 
 def test_metadata_and_split_fallback():

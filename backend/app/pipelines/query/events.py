@@ -3,6 +3,8 @@
 import json
 from dataclasses import dataclass
 
+from app.repositories.query_sources import Hit
+
 
 def citation_locator(item) -> dict:
     """按 SP-09 的 locator 字段还原本地来源定位。"""
@@ -33,7 +35,11 @@ class EventStream:
         return self.frame("status", {"stage": stage, "message": message})
 
     def citation(self, number: int, item) -> str:
-        """引用帧，本地来源 url 与 published_at 为空。"""
+        """引用帧使用本地定位或检索器提供的网页元数据。"""
+        if isinstance(item, Hit):
+            return self.frame("citation", {"n": number, "kind": "web", "title": item.title,
+                                           "locator": None, "url": item.url,
+                                           "published_at": item.published_at, "available": True})
         locator = citation_locator(item)
         return self.frame("citation", {"n": number, "kind": "figure" if item.asset_id else "text", "title": item.filename,
                                        "locator": locator, "url": None, "published_at": None,

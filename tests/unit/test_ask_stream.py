@@ -14,6 +14,7 @@ from pymongo.errors import PyMongoError
 from app.adapters.model_process import run_model_process
 from app.api import ask_stream, audit
 from app.pipelines.query import recall
+from app.repositories.query_sources import Hit
 
 
 def _frames(text: str) -> list[dict]:
@@ -54,6 +55,44 @@ def test_stream_orders_events_and_persists_turn(conversation_app):
     chunk = client.get(chunk_path, headers=staff).json()
     assert chunk["total"] == 1 and chunk["items"][0]["chunk_id"] == saved["chunk_id"]
     assert client.get(chunk_path.replace("/visible/", "/restricted/"), headers=staff).status_code == 404
+
+
+def test_web_citation_is_emitted_and_restored_only_after_enabled_search(conversation_app, monkeypatch):
+    client, model, db, _, staff = conversation_app
+    cid = _conversation(client, staff)
+    url = "https://example.org/report"
+    searches = []
+
+    def search(_config, question, **_):
+        searches.append(question)
+        return [Hit(url, "2024年公开公告", 1, url=url, title="公告")]
+
+    monkeypatch.setattr(recall, "web_hits", search)
+    original = model.request
+
+    def select_both(endpoint, name, payload):
+        data = json.loads(payload["messages"][1]["content"])
+        if "sources" in data:
+            matches = [{"source": item["source"], "first": 1, "last": 1} for item in data["sources"]]
+            return {"choices": [{"message": {"content": json.dumps({"matches": matches})}}]}
+        return original(endpoint, name, payload)
+
+    monkeypatch.setattr(model, "request", select_both)
+    before = db.rag_demo_txt_publications.count_documents({})
+    path = f"/api/v1/conversations/{cid}"
+    for enabled in (False, True):
+        response = client.post(path + "/stream", headers=staff,
+                               json={"question": "2024年公告？", "mode": "fast", "web": enabled})
+        frames = _frames(response.raise_for_status().text)
+        citations = [event["data"] for event in frames if event["event"] == "citation"]
+        expected = {"text", "web"} if enabled else {"text"}
+        assert {item["kind"] for item in citations} == expected
+        assert len(searches) == int(enabled)
+    actual = next(item for item in citations if item["kind"] == "web")
+    assert actual["locator"] is None and actual["url"] == url
+    saved = client.get(path + "/turns", headers=staff).raise_for_status().json()["items"][0]["citations"]
+    assert next(item for item in saved if item.get("kind") == "web") == actual
+    assert db.rag_demo_txt_publications.count_documents({}) == before
 
 
 def test_revocation_during_stream_reports_error(conversation_app):
@@ -222,6 +261,12 @@ def test_cancellation_interrupts_model_process():
     with pytest.raises(recall.Cancelled):
         run_model_process([sys.executable, "-c", "import time; time.sleep(10)"], "{}", 12, check)
     assert monotonic() - started < 5
+
+
+def test_model_process_uses_utf8_even_with_a_legacy_parent_encoding(monkeypatch):
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    command = [sys.executable, "-c", "import sys; sys.stdout.write(sys.stdin.read())"]
+    assert run_model_process(command, "金融知识库", 10) == "金融知识库"
 
 
 def test_audit_failure_releases_foreground_without_sending_stream(conversation_app, monkeypatch):

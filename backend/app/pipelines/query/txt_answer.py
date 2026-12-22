@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from app.adapters.ingest_model import IngestModel
 from app.config import PROJECT_ROOT
+from app.repositories.query_sources import Hit
 from app.repositories.txt_search import TxtEvidence, TxtSearch
 
 from .answer_text import gap_note, refusal
@@ -21,7 +22,7 @@ class TxtAnswer:
     """回答正文、按编号排列的出处、回答类型与缺失项。"""
 
     answer: str  # 摘录、缺口说明或拒答提示
-    citations: tuple[TxtEvidence, ...] = ()  # 第一个出处对应 [1]
+    citations: tuple[TxtEvidence | Hit, ...] = ()  # 本地出处或网页，第一个对应 [1]
     kind: str = "EVIDENCE"  # 有据、部分有据、拒答、澄清或闲聊
     missing: tuple[str, ...] = ()  # 未获证据支持的所问年份
 
@@ -31,7 +32,7 @@ def asked_years(question: str) -> tuple[str, ...]:
     return tuple(sorted(set(YEAR.findall(question))))
 
 
-def _quote(evidence: tuple[TxtEvidence, ...], match) -> tuple[TxtEvidence, str] | None:
+def _quote(evidence: tuple[TxtEvidence | Hit, ...], match) -> tuple[TxtEvidence | Hit, str] | None:
     """校验单条引用编号与行号，无效时告警并跳过，日志不写原文。"""
     if not isinstance(match, Mapping):
         LOGGER.warning("stage=select_evidence reason=invalid_match")
@@ -55,12 +56,12 @@ def _quote(evidence: tuple[TxtEvidence, ...], match) -> tuple[TxtEvidence, str] 
     return item, quote
 
 
-def build_answer(question: str, evidence: tuple[TxtEvidence, ...], matches: list) -> TxtAnswer:
+def build_answer(question: str, evidence: tuple[TxtEvidence | Hit, ...], matches: list) -> TxtAnswer:
     """逐条校验摘录，只保留覆盖所问年份的原文，并说明缺口。"""
     if not isinstance(matches, list) or len(matches) > len(evidence):
         raise ValueError("模型引用结构无效")
     asked = set(asked_years(question))
-    citations: list[TxtEvidence] = []
+    citations: list[TxtEvidence | Hit] = []
     paragraphs, covered = [], set()
     for match in matches:
         checked = _quote(evidence, match)

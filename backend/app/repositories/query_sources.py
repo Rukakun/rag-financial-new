@@ -47,6 +47,7 @@ class Hit:
 
 
 def publications(index, scope, years):
+    """在授权文档内匹配报告期和表格披露的对比年度。"""
     clauses = [{"knowledge_base_id": kb, "document_id": {"$in": list(ids)}}
                for kb, ids in scope.document_ids.items() if ids]
     if not clauses:
@@ -54,7 +55,8 @@ def publications(index, scope, years):
     with index.mongo() as db:
         rows = db.rag_demo_txt_publications.find({"status": "READY", "$or": clauses})
         return [Publication(**{k: row[k] for k in Publication.__dataclass_fields__ if k in row})
-                for row in rows if not years or not row.get("year") or row["year"] in years]
+                for row in rows if not years or not row.get("year") or row["year"] in years
+                or not set(years).isdisjoint(row.get("table_years", ()))]
 
 
 def local_hit(item, score):
