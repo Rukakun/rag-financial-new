@@ -43,10 +43,17 @@ def test_stream_orders_events_and_persists_turn(conversation_app):
     content = [item for item in frames if item["event"] == "content"]
     assert frames.index(citation) < frames.index(content[0])
     assert citation["data"]["locator"]["document_id"] == "visible"
+    assert citation["data"]["locator"]["knowledge_base_id"] == "bank"
     assert "".join(item["data"]["delta"] for item in content) == "2024年净利润 visible [1]"
     turns = client.get(f"/api/v1/conversations/{cid}/turns", headers=staff).json()
     assert turns["total"] == 1 and turns["items"][0]["status"] == "COMPLETED"
     assert turns["items"][0]["kind"] == "EVIDENCE"
+    saved = turns["items"][0]["citations"][0]
+    assert citation["data"]["locator"]["chunk_id"] == saved["chunk_id"]
+    chunk_path = f"/api/v1/documents/visible/chunks?kb_id=bank&chunk_id={saved['chunk_id']}"
+    chunk = client.get(chunk_path, headers=staff).json()
+    assert chunk["total"] == 1 and chunk["items"][0]["chunk_id"] == saved["chunk_id"]
+    assert client.get(chunk_path.replace("/visible/", "/restricted/"), headers=staff).status_code == 404
 
 
 def test_revocation_during_stream_reports_error(conversation_app):

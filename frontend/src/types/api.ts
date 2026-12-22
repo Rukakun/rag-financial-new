@@ -9,12 +9,15 @@ export interface User {
 export interface Session { access_token: string; token_type: 'bearer'; user: User }
 export interface Ask { question: string; kb_ids: string[]; mode?: 'fast' | 'smart'; web?: boolean }
 interface Locator {
+  knowledge_base_id?: string
   document_id: string
   chunk_id: string
   filename: string
   page: number | null
   section: string | null
   paragraph: number
+  start_line?: number
+  end_line?: number
   asset_id: string | null
 }
 interface Payload {

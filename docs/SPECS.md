@@ -175,6 +175,7 @@ POST `/retrieval/experiments` 返回 200 ExperimentResult，调用到证据构�
 - 每个关键事实都需有效编号。引用 n 在同轮内唯一，从 1 递增，同一证据可复用。正文 `[n]` 对应同轮 Citation。校验不通过的句段不得作为有据结论发出。引用与正文不依赖模型拼接 URL。
 - text 和 table 包含 locator，figure 还要有 asset_id，web 必须具有有效 HTTP(S) url 且 locator 为 null。本地来源 url 为 null。未知日期 published_at 为 null。不存在的原文链接不自动改跳其他文档。
 - PDF 使用文档 ID 获取文件并跳到物理页；无页码时显示章节与段落。图表卡片区分原图与模型生成描述。网页以可读标题展示域名及日期。安全渲染 Markdown，禁止内联脚本及任意本地路径。
+- 本地 SSE 引用的 locator 包含 knowledge_base_id、start_line 和 end_line。原文切片请求可在 `GET /documents/{document_id}/chunks` 传 chunk_id 和 kb_id，在当前已授权发布范围内定位指定切片。
 - 证据不足且检索正常时，直接返回缺失项说明，可正常完成。部分证据只支持部分结论时，回答有据部分并解释缺口。发生冲突时列出来源和报告期，不能自行计算或替代财务口径。无可靠新资料时禁止宣称掌握最新结论。
 
 ## SP-09　SSE 与异常终态（DM-09～10）

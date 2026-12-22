@@ -174,13 +174,15 @@ def document_result(app, row):
             responses=error_responses(403, 404, 409))
 def read_chunks(document_id: Identifier, request: Request, identity: Current,
                 kb_id: Identifier | None = None, offset: Annotated[int, Query(ge=0)] = 0,
-                limit: Annotated[int, Query(ge=1, le=100)] = 30) -> ChunkPage:
+                limit: Annotated[int, Query(ge=1, le=100)] = 30, chunk_id: Identifier | None = None) -> ChunkPage:
     row = document_for_detail(request, identity, document_id, kb_id)
     if row["status"] != "READY":
         raise ApiError(409, "INVALID_STATE", "文档尚未发布。")
     _, scope = _available_document(request, identity, document_id, kb_id)
     allow_enhanced = can_manage(request, identity, row["knowledge_base_id"])
     query = {key: row[key] for key in ("task_id", "knowledge_base_id", "document_id")}
+    if chunk_id is not None:
+        query["chunk_id"] = chunk_id
     chunks = request.app.state.db.rag_demo_txt_chunks
     projection = None if allow_enhanced else {"search_text": 0}
     rows = chunks.find(query, projection).sort("ordinal", 1).skip(offset).limit(limit)

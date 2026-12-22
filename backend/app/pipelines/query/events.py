@@ -6,8 +6,10 @@ from dataclasses import dataclass
 
 def citation_locator(item) -> dict:
     """按 SP-09 的 locator 字段还原本地来源定位。"""
-    return {"document_id": item.document_id, "chunk_id": item.chunk_id, "filename": item.filename,
-            "page": item.page, "section": item.section, "paragraph": item.paragraph,
+    return {"knowledge_base_id": item.knowledge_base_id, "document_id": item.document_id,
+            "chunk_id": item.chunk_id, "filename": item.filename, "page": item.page,
+            "section": item.section, "paragraph": item.paragraph,
+            "start_line": item.start_line, "end_line": item.end_line,
             "asset_id": item.asset_id}
 
 
@@ -33,7 +35,7 @@ class EventStream:
     def citation(self, number: int, item) -> str:
         """引用帧，本地来源 url 与 published_at 为空。"""
         locator = citation_locator(item)
-        return self.frame("citation", {"n": number, "kind": "text", "title": item.filename,
+        return self.frame("citation", {"n": number, "kind": "figure" if item.asset_id else "text", "title": item.filename,
                                        "locator": locator, "url": None, "published_at": None,
                                        "available": True})
 

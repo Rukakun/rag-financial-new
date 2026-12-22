@@ -75,6 +75,12 @@ export function listChunks(kbId: string, id: string, offset: number, signal: Abo
   return read<Page<Chunk>>(documentPath(id, kbId, '/chunks', offset), signal)
 }
 
+export async function readChunk(kbId: string, id: string, chunkId: string, signal: AbortSignal) {
+  const path = documentPath(id, kbId, '/chunks')
+  const result = await read<Page<Chunk>>(`${path}&chunk_id=${encodeURIComponent(chunkId)}&limit=1`, signal)
+  return result.items[0]
+}
+
 export function readOriginal(kbId: string, id: string, pdf: boolean, signal: AbortSignal) {
   return blob(documentPath(id, kbId, '/file'), signal, pdf ? 'application/pdf' : 'text/plain').then(result => result.data)
 }

@@ -1,0 +1,57 @@
+.chat-page { padding-inline: max(20px, calc((100% - 1500px) / 2)) }
+.chat-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px }
+.chat-layout.with-history { grid-template-columns: minmax(195px, .78fr) minmax(0, 2.2fr) }
+.chat-layout.with-source { grid-template-columns: minmax(0, 2.2fr) minmax(250px, 1fr) }
+.chat-layout.with-history.with-source { grid-template-columns: minmax(195px, .78fr) minmax(0, 2.2fr) minmax(250px, 1fr) }
+.chat-main, .chat-side { background: white; border: 1px solid var(--line); min-width: 0 }
+.chat-side { padding: 14px; border-top: 3px solid var(--teal) }
+.chat-side h2, .chat-scope h2 { margin: 0; font-size: 17px }
+.chat-scope h2, .chat-side h3 { overflow-wrap: anywhere }
+.chat-history ul, .answer-sources { margin: 12px 0 0; padding: 0; list-style: none }
+.chat-history li { display: flex; gap: 8px; align-items: center; padding: 6px; border-bottom: 1px solid var(--line) }
+.chat-history .active-session { background: #e8f5f1; box-shadow: inset 3px 0 var(--teal) }
+.session-title { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere }
+.session-title time { display: block; color: var(--muted); font-size: 12px }
+.chat-history .text-action { flex: none; font-size: 13px }
+.chat-side .pagination { justify-content: flex-start }
+.chat-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px }
+.chat-options label { display: flex; align-items: center; gap: 5px }
+.chat-scope, .chat-transcript, .chat-composer { padding: 14px clamp(14px, 2vw, 25px) }
+.chat-scope { border-bottom: 1px solid var(--line); background: #f8fafc }
+.library-picker { margin: 8px 0 0; padding: 0; border: 0; min-inline-size: 0 }
+.library-picker legend { font-weight: 600 }
+.library-picker .check-list { padding-block: 2px; max-height: 100px }
+.chat-transcript { display: grid; align-content: start; gap: 20px; min-height: 220px }
+.chat-empty { padding-top: 28px; color: var(--muted) }
+.chat-turn { min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere }
+.chat-turn h2 { font-size: 19px; margin: 0 0 6px }
+.chat-status, .chat-progress { color: var(--muted); font-size: 13px }
+.chat-progress { margin: 6px 0 }
+.chat-progress summary { cursor: pointer }
+.chat-progress ol { margin-block: 4px }
+.answer-markdown { margin-top: 10px; max-width: 72ch }
+.answer-markdown p, .answer-markdown ul, .answer-markdown ol { margin-block: .65em }
+.answer-markdown pre, .answer-markdown table { display: block; max-width: 100%; overflow: auto }
+.answer-markdown table { border-collapse: collapse }
+.answer-markdown th, .answer-markdown td { padding: 6px 9px; text-align: left; border: 1px solid var(--line) }
+.answer-markdown th { background: var(--wash) }
+.inline-citation { padding: 0 4px; color: var(--teal); background: #e8f5f1; font-weight: 600 }
+.answer-sources li { margin-block: 4px; text-align: left }
+.answer-sources button { text-align: left }
+.source-evidence { display: grid; gap: 8px; margin-top: 12px; overflow-wrap: anywhere }
+.source-evidence pre { white-space: pre-wrap }
+.source-evidence .document-preview { margin-top: 0; padding: 8px }
+.chat-composer { position: sticky; bottom: 0; z-index: 1; background: white; border-top: 1px solid var(--line) }
+.chat-composer textarea { width: 100%; padding: 7px 10px; border: 1px solid #aabcc9; border-radius: 4px; font: inherit; color: var(--ink); resize: vertical }
+.chat-composer .chat-options label { white-space: nowrap }
+.chat-composer .chat-options select { width: auto; min-height: 36px }
+@media (max-width: 1100px) {
+  .chat-layout.with-source { grid-template-columns: minmax(0, 1fr) }
+  .chat-layout.with-history.with-source { grid-template-columns: minmax(195px, .78fr) minmax(0, 2.2fr) }
+  .chat-source-panel { grid-column: 1 / -1; grid-row: 1 }
+}
+@media (max-width: 950px) {
+  .chat-layout.with-history, .chat-layout.with-history.with-source { grid-template-columns: minmax(0, 1fr) }
+  .chat-side { position: fixed; z-index: 5; inset: auto 12px 12px; max-height: 70dvh; overflow: auto; box-shadow: 0 0 0 100vmax #18334b33 }
+  .chat-source-panel { z-index: 6 }
+}
