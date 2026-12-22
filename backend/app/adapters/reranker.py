@@ -19,7 +19,11 @@ def rerank(config, query, documents, *, check=None):
     else:
         payload.update(model=env["TEXT_RERANK_MODEL"], api_key=env["OPENAI_API_KEY_ALI"],
                        instruct=env.get("TEXT_RERANK_INSTRUCT") or "按问题与资料的相关程度排序")
-    python = env.get("RERANK_PYTHON") or env.get("BGE_PYTHON") or sys.executable
+    python = env.get("RERANK_PYTHON") or env.get("BGE_PYTHON")
+    module = "FlagEmbedding" if local else "dashscope"
+    if not python and (Path(sys.base_prefix) / "Lib/site-packages" / module).is_dir():
+        python = str(Path(sys.base_prefix) / "python.exe")
+    python = python or sys.executable
     output = run_model_process([python, str(Path(__file__).resolve())], json.dumps(payload), 120, check)
     return json.loads(output)
 

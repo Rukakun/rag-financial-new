@@ -21,6 +21,7 @@ DELETE /knowledge-bases/{kb_id} 204 -
 GET /knowledge-bases/{kb_id}/documents 200 DocumentPage
 POST /knowledge-bases/{kb_id}/documents 200,202 UploadResult
 GET /documents/{document_id} 200 Document
+POST /documents/{document_id}/reindex 202 IngestTask
 DELETE /documents/{document_id} 204 -
 GET /documents/{document_id}/chunks 200 ChunkPage
 GET /documents/{document_id}/file 200 application/pdf,text/plain

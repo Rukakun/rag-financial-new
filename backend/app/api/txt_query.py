@@ -41,6 +41,10 @@ def query_documents(payload: QueryTxt, request: Request, identity: Current):
     request.state.audit_objects = payload.kb_ids.copy()
     if payload.conversation_id and not payload.mode:
         raise ApiError(422, "INVALID_INPUT", "会话问答需要指定 mode。")
+    from app.repositories.txt_search import TxtSearch
+    configured=request.app.state.txt_services
+    if not payload.mode and configured and isinstance(configured[1],TxtSearch):
+        payload=payload.model_copy(update={"mode":"fast"})
     if payload.mode:
         channels = ["dense", "sparse", "bm25"]
         if payload.mode == "smart":

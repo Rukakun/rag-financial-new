@@ -48,8 +48,12 @@ uv run --locked --directory backend python -X utf8 -m app.cli.query_txt --kb-id 
 
 ## 回答类型与引用校验
 
-[answer_text.py](answer_text.py) 集中闲聊、澄清、拒答文案与缺口说明。[txt_answer.py](txt_answer.py) 逐条校验模型返回的引用编号与行号：无效项记 warning 跳过且不写原文，整体结构非法按服务异常处理；摘录至少覆盖一个所问年份才成段，不含所问年份的摘录不单独成段。E 据此产出 `EVIDENCE`、`PARTIAL`、`NO_EVIDENCE`、`CLARIFY` 或 `CHAT`，`PARTIAL` 与拒答同时列出未覆盖年份。
+[answer_text.py](answer_text.py) 集中闲聊、澄清、拒答文案与缺口说明。[txt_answer.py](txt_answer.py) 逐条校验模型返回的引用编号与行号：无效项记 warning 跳过且不写原文，整体结构非法按服务异常处理；摘录至少覆盖一个所问年份才成段，无年份的摘录可凭明确报告期匹配，摘录若有其他年份则不能套用报告期。E 据此产出 `EVIDENCE`、`PARTIAL`、`NO_EVIDENCE`、`CLARIFY` 或 `CHAT`，`PARTIAL` 与拒答同时列出未覆盖年份。
 
 摘录始终由服务端按原文行重建，模型不产出正文。冲突来源按编号并列原文与出处，不做数值比对、口径替代或推算。假设文本只进入检索编码与实验详情，不进入回答、引用与选证请求。记忆只取 `EVIDENCE` 与 `PARTIAL` 轮次。
 
 从根目录运行 `uv run --locked --offline pytest -q tests/unit/test_query_retrieval.py tests/unit/test_protected_txt_api.py tests/unit/test_conversations_api.py tests/unit/test_answer_kinds.py tests/unit/test_txt_answer.py` 检查模拟召回、排序、权限边界、会话记忆和回答类型。
+
+## P9-01 逐问检索
+
+[questions.py](questions.py) 保留原问并对并列口径拆问。每问在已选通道独立召回和重排，优先表格、按来源去重，保留冲突与不同文档。多文档场景额外查询主体集合并提高精确命中的权重。实验台的 coverage 记录候选数、入选数与表格数，仅表示召回覆盖。问答继续校验逐项引用，缺证据的子问最多补检一次，不足则返回 PARTIAL 或 NO_EVIDENCE。计数只采用通过版本、表头、行数和口径核验的原表。

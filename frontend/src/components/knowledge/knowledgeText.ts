@@ -8,6 +8,9 @@ const stages: Record<string, string> = {
 }
 const parsers: Record<string, string> = { auto: '自动', pymupdf: 'PyMuPDF', mineru: 'MinerU 离线', mineru_api: 'MinerU API' }
 const warnings: Record<string, string> = {
+  LOCAL_BGE_UNAVAILABLE: '请核对本地 BGE-M3 的解释器、模型目录与显存',
+  INVALID_JSON: '请检查 JSON 结构、编码及每行记录',
+  EVALUATION_DATA: '检测到评测或问答字段，普通知识库不导入答案',
   FIGURE_SOURCE_UNAVAILABLE: '部分图表原图不可用',
   FIGURE_DESCRIPTION_FAILED: '部分图表说明生成失败',
   GRAPH_SCOPE_EMPTY: '图谱抽取范围内没有匹配的切片',

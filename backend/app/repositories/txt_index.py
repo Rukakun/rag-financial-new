@@ -10,16 +10,16 @@ from pymongo.write_concern import WriteConcern
 
 from app.config import DemoConfig
 from app.pipelines.ingest.state import IngestState
-from . import hybrid_milvus
+from . import financial_stage
 
 
 class TxtIndex:
-    """用独立向量集合隔离任务，MongoDB 记录回查键和正文。"""
+    """用库、文档、版本隔离共享索引，MongoDB 记录回查键和正文。"""
 
     def __init__(self, config: DemoConfig):
         self.config = config
         env = config.environment
-        for name in ("MONGO_URL", "MONGO_DB_NAME", "MILVUS_URL", "EMBEDDING_MODEL"):
+        for name in ("MONGO_URL", "MONGO_DB_NAME", "MILVUS_URL"):
             if not env.get(name):
                 raise ValueError(f"入库配置缺失（{name}）")
 
@@ -62,38 +62,20 @@ class TxtIndex:
             }
 
     def stage(self, state: IngestState) -> None:
-        """写入 MongoDB 和独立 Milvus 集合，等待 J 核验后发布。"""
-        name = self.collection_name(state.task_id)
-        timeout = self.config.timeout_seconds
+        """仅支持双向量和内置全文检索，旧索引只读。"""
+        if not state.subject_embeddings or not state.embedding_model_id or not state.embeddings:
+            raise ValueError("缺少主体或内容索引")
+        if any(len(v.values)!=1024 or not v.sparse for v in (*state.embeddings,*state.subject_embeddings)):
+            raise ValueError("禁止发布单路或不完整向量")
         with self.mongo() as db, self.milvus() as vectors:
-            dim = len(state.embeddings[0].values)
-            if state.embedding_model_id:
-                hybrid_milvus.create(vectors, name, dim, timeout)
-            else:
-                vectors.create_collection(name, dimension=dim, consistency_level="Strong", timeout=timeout)
-            rows = self.chunk_rows(state)
-            for start in range(0, len(state.embeddings), 128):
-                if state.require_ingest_access:
-                    state.require_ingest_access()
-                batch = state.embeddings[start:start + 128]
-                records = [next(rows) for _ in batch]
-                db.rag_demo_txt_chunks.insert_many(records)
-                if state.require_ingest_access:
-                    state.require_ingest_access()
-                vectors.insert(name, [self.vector_row(row, embedding)
-                                      for row, embedding in zip(records, batch, strict=True)], timeout=timeout)
-
-    @staticmethod
-    def vector_row(row, embedding):
-        item = {"id": row["ordinal"], "chunk_id": embedding.chunk_id, "vector": list(embedding.values)}
-        if embedding.sparse:
-            item.update(learned_sparse=dict(embedding.sparse), bm25_text=hybrid_milvus.lexemes(row["search_text"]))
-        return item
+            financial_stage.write(self,db,vectors,state,self.config.timeout_seconds)
 
     def drop_staging(self, state: IngestState) -> None:
         """清理当前任务的向量和切片，两边均尝试清理。"""
         try:
             with self.milvus() as vectors:
+                with self.mongo() as db:
+                    financial_stage.clear(self,db,vectors,state)
                 name = self.collection_name(state.task_id)
                 if vectors.has_collection(name, timeout=self.config.timeout_seconds):
                     vectors.drop_collection(name, timeout=self.config.timeout_seconds)

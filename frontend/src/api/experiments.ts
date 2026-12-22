@@ -32,7 +32,7 @@ export interface ExperimentHit {
   text: string
   score: number
   rank: number
-  locator: (NonNullable<Citation['locator']> & { knowledge_base_id: string }) | null
+  locator: (NonNullable<Citation['locator']> & { knowledge_base_id: string; chunk_type?: string; source_path?: string; quality?: string; row_count?: number }) | null
   path: GraphEdge[]
   url: string | null
   title: string
@@ -57,12 +57,14 @@ export interface RankedHit {
 
 export interface ExperimentResult {
   trace_id: string
+  coverage?: Array<{ question: string; candidates: number; selected: number; tables: number }>
   understanding: {
     intent: 'CHAT' | 'KNOWLEDGE' | 'ANALYSIS'
     resolved: string
     rewrite: string
     entities: string[]
     years: number[]
+    subquestions?: string[]
     expansions: string[]
     clarify: boolean
     conceptual: boolean

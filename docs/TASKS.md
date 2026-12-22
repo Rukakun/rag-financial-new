@@ -1,6 +1,6 @@
 # 金融智能知识库 · V0.2 开发任务
 
-**当前阶段**　P8-04 已统一加载项目根目录环境文件。冷启动与排练见[交接](HANDOVER.md)。AT-01～12、PT-01～08 已通过，BT-06 的 GPU 对照待部署。逐项结果见[验收记录](ACCEPTANCE.md)。
+**当前阶段**　P9-01 导入与检索代码完成，远程年报迁移受阻。P8-04 已统一加载项目根目录环境文件。冷启动与排练见[交接](HANDOVER.md)。AT-01～12、PT-01～08 已通过，BT-06 的 GPU 对照待部署。逐项结果见[验收记录](ACCEPTANCE.md)。
 
 [需求](PRD_Demo.md) · [接口](SPECS.md) · [权限](PERMISSIONS.md) · [架构](../ARCHITECTURE.md) · [协作规则](../AGENTS.md) · [验收](ACCEPTANCE.md)
 
@@ -130,6 +130,7 @@ uv run --locked --offline ruff check backend tests
 | P8-02 | 完成 | 多账号权限回归，包含直调、撤权和模型输入 | [PT-01～08 逐项通过](ACCEPTANCE.md#p8-02-权限回归) |
 | P8-03 | 完成 | 冷启动、演示排练、交接与已知限制 | [启动](../README.md) · [排练范围与限制](HANDOVER.md) · [实测](ACCEPTANCE.md#p8-03-冷启动) |
 | P8-04 | 完成 | 项目独立环境配置 | [配置模板](../.env.example) · [加载顺序](../README.md#冷启动真实应用) · API 和 CLI 共用配置 |
+| P9-01 | 代码已验证，迁移受阻 | 金融多格式切片、本机双向量与 Milvus BM25、逐项召回和证据核验 | [本轮结果](#p9-01-金融文档导入和检索) |
 
 ## P8-01 回归结果
 
@@ -154,3 +155,13 @@ uv run --locked --offline ruff check backend tests
 3. 管理员比较单路与混合检索、HyDE 开关和同一候选集的重排结果，核对关系与网页来源。
 4. 切换客服和投研账号对比同题结果。撤销授权后复查历史、文件链接、追问和审计。
 5. 展示单路降级和全通道故障，结束后恢复联网关闭。按[验收记录](ACCEPTANCE.md)披露未通过或受阻项目。
+
+## P9-01 金融文档导入和检索
+
+按已确认的一张卡同步后端 adapters、ingest、query、repositories、api，前端知识库与实验台、依赖、配置样例、提示词、运行文档和回归测试。不改图谱抽取流程。输入为已授权文档或问题，产物为结构化来源、两张共享集合的版本数据、READY 指针和逐项引用。模型不兼容、撤权、写入或回读失败时不切换。
+
+本轮 103 份财报 JSON 均识别出代码、主体和年度。逐条校验了 8,221 个正文切片、7,084 个父表切片与 45,583 个行切片的长度和来源。空白表不生成空证据。结构质量按保守规则判定，不代表人工确认的正确率。
+
+从仓库根目录运行 `uv run --locked --offline pytest -q -p no:cacheprovider`、`uv run --locked --offline ruff check --no-cache backend tests`，137 项与 15 个子测试通过。入库 B、E、G 与问答 D、E 以及 ingest.graph、query.graph 的固定输入冒烟通过。frontend 下 `npm test` 40 项通过，`npm run build` 通过。真实与隔离验证边界见[验收记录](ACCEPTANCE.md#p9-01-本机编码和混合索引)。
+
+年报重建未切换。服务恢复后先查当前 READY 和重建任务，单进程启动可使已中断任务进入 FAILED，清理按三元组限定。确认没有在途任务后从文档详情重新提交重建，复核第 5 页、三路命中和新旧版本隔离。保留旧集合及历史发布记录，未验证线上回退。

@@ -39,7 +39,7 @@ uv run --locked --offline pytest -q tests/unit/test_ingest_skeleton.py
 uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.ingest.nodes.a_validate_document --file "$PWD/runtime/p2-01/icbc-2024-p13.txt"
 ```
 
-当前只接收 `.txt`，后缀大小写均可，编码为 UTF-8（可带 BOM），大小上限为 50 MiB。文件需包含非空且无 NUL 字符的正文。通过后设置 `validated`，并在 `validated_text` 保留解码后的正文供下一阶段解析。命令只输出校验结果。下方真实入库命令会把校验通过的正文继续交给 B 节点。
+接收 PDF、TXT、Markdown、JSON 与 JSONL，文本文件，后缀大小写均可，编码为 UTF-8（可带 BOM），大小上限为 50 MiB。文件需包含非空且无 NUL 字符的正文。通过后设置 `validated`，并在 `validated_text` 保留解码后的正文供下一阶段解析。命令只输出校验结果。下方真实入库命令会把校验通过的正文继续交给 B 节点。
 
 ## 真实 TXT 入库
 
@@ -53,7 +53,13 @@ uv run --locked --offline --directory backend python -X utf8 -m app.cli.ingest_t
 
 `--verify-only` 会回读 READY 后撤销该记录，并清理本次数据。去掉这个参数会保留发布。同一知识库和文档 ID 只能有一份 READY 记录。若发布写入结果不确定，日志保留 Trace ID，暂存留待核对。
 
-- A～F 处理 UTF-8 TXT，按空白行分段，切片上限 1600 字符并优先保留整行。段落、TXT 行号和字符偏移用于回查原文。TXT 图注仍可检索，原图说明由后续 VLM 任务实现。
-- G～H 调用 Dense 编码，将正文与检索文本暂存到 MongoDB，将向量存入任务独有的 Milvus 集合。
+- A～F 处理 UTF-8 TXT，按空白行分段，同页同章节内合并不足 500 字符的短段，递归切分上限 1000 字符，重叠上限 100 字符。段落、TXT 行号和字符偏移用于回查原文。TXT 图注仍可检索，原图说明由后续 VLM 任务实现。
+- G～H 使用本机 BGE-M3 计算双向量，内置 BM25 从 search_text 建索引。版本和原文存 MongoDB，主体与切片写入两张共享 Milvus 集合。
 - I 默认跳过，指定 `--extract-relations` 时使用配置的语言模型并把可定位的关系暂存到 Neo4j。
 - J 回读切片、向量和可选的图谱关系，通过后才写入 READY。后续查询只应读取其权限范围内由 READY 指向的数据。
+
+## JSON 与表格
+
+财报支持 `source + pages[].{page,text_blocks,tables}`，表格识别 header、rows、caption_guess、quality 和 table_id。通用对象、对象数组和 JSONL 按记录隔离，路径或行号用于回查。默认拒绝带问题、答案、预测和标签的评测资料。确需导入普通问答对时手填文档类型 FAQ，评测字段仍拒绝。JSON 未提供的页不补造。
+
+表格按父表、数据行独立切分，检索文本注入题注、表头、列值、前文和主体。长表父切片仅展示开头，完整行保存在 MongoDB。跨行跨列、错位、空行或低质量表不用于自动计数。PDF 优先参考原有书签和版面，MinerU HTML 及规则网格可转为结构化表。

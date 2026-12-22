@@ -26,6 +26,11 @@ class Document(BaseModel):
     status: str
     warnings: list[str] = []
     graph_ready: bool = False
+    rebuild_task_id: str | None = None
+    index_kind: str = "legacy_dense"
+    ticker: str = ""
+    aliases: list[str] = []
+    metadata_sources: list[str] = []
     company: str = ""
     year: int | None = None
     document_type: str = ""
@@ -33,6 +38,13 @@ class Document(BaseModel):
 
 class Chunk(BaseModel):
     chunk_id: str
+    chunk_type: str = "text"
+    source_path: str = ""
+    table_id: str = ""
+    parent_chunk_id: str = ""
+    row_index: int = 0
+    row_count: int = 0
+    quality: str = ""
     ordinal: int
     paragraph: int
     start_line: int
@@ -125,7 +137,12 @@ def read_document(document_id: Identifier, request: Request, identity: Current,
     app = request.app.state
     with app.account_lock:
         row = document_for_detail(request, identity, document_id, kb_id)
-        return document_result(app, row)
+        result=document_result(app,row)
+        if row["status"]=="READY" and can_manage(request,identity,row["knowledge_base_id"]):
+            active=app.ingest_tasks.rows.find_one({"replaces":row["task_id"],"status":{"$in":["PENDING","PROCESSING"]}})
+            if active:
+                result.rebuild_task_id=active["_id"]
+        return result
 
 
 def can_manage(request, identity, kb_id):
@@ -139,7 +156,7 @@ def can_manage(request, identity, kb_id):
 
 
 def unpublished_records(app, query):
-    tasks = app.ingest_tasks.rows.find({**query, "status": {"$ne": "COMPLETED"}})
+    tasks = app.ingest_tasks.rows.find({**query, "replaces":{"$exists":False}, "status": {"$ne": "COMPLETED"}})
     for row in tasks:
         key = {"kb": row["knowledge_base_id"], "doc": row["document_id"]}
         if not app.db.rag_demo_deletions.find_one({"_id": key}):
@@ -185,6 +202,13 @@ def read_chunks(document_id: Identifier, request: Request, identity: Current,
         query["chunk_id"] = chunk_id
     chunks = request.app.state.db.rag_demo_txt_chunks
     projection = None if allow_enhanced else {"search_text": 0}
+    # 历史问答仍可按完整键查看已归档的旧版原文，禁止查询未发布版本。
+    if chunk_id is not None and not chunks.find_one(query, {"_id":1}):
+        archive=request.app.state.db.rag_demo_publication_history
+        previous=[r["_id"] for r in archive.find({"publication.knowledge_base_id":row["knowledge_base_id"],
+                  "publication.document_id":row["document_id"],"publication.status":"READY"},{"_id":1})]
+        if previous:
+            query["task_id"]={"$in":previous}
     rows = chunks.find(query, projection).sort("ordinal", 1).skip(offset).limit(limit)
     result = ChunkPage(items=[Chunk.model_validate(item) for item in rows],
                        total=chunks.count_documents(query))

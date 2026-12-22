@@ -8,6 +8,9 @@ from pathlib import Path
 
 from .a_validate_document import NodeValidateDocument
 
+from ..chunking import normalize
+from ..json_source import parse_json
+from ..document_metadata import resolve_metadata
 from ..parse_sources import ParserError, from_manifest, from_markdown, from_pdf, mineru_blocks
 from ..base import NodeBase
 from ..state import ContentBlock, IngestState, demo_state
@@ -26,7 +29,7 @@ class NodeParseDocument(NodeBase):
             parsed = self._parse_source(state)
             if not any(block.text.strip() for block in parsed.blocks):
                 raise ParserError("EMPTY_DOCUMENT")
-            return parsed
+            return replace(parsed, metadata=resolve_metadata(parsed), blocks=tuple(map(normalize, parsed.blocks)))
         paragraphs = [line for line in state.sample_text.splitlines() if line.strip()]
         blocks = tuple(
             ContentBlock(paragraph=position, text=line)
@@ -37,6 +40,8 @@ class NodeParseDocument(NodeBase):
 
     def _parse_source(self, state: IngestState) -> IngestState:
         suffix = state.document_path.suffix.lower()
+        if suffix in {".json", ".jsonl"}:
+            return parse_json(state, suffix == ".jsonl")
         if suffix in {".md", ".markdown"}:
             return replace(state, blocks=from_markdown(state.validated_text))
         if suffix == ".txt":

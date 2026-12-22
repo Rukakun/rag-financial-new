@@ -8,6 +8,7 @@ from app.adapters.bge_m3 import BgeEncoder
 from app.adapters.ingest_model import IngestModel
 from app.config import PROJECT_ROOT, load_config
 
+from ..document_metadata import subject_texts
 from ..base import NodeBase
 from ..state import Embedding, IngestState, SearchText, demo_state
 
@@ -23,36 +24,27 @@ class NodeGenerateEmbeddings(NodeBase):
     def process(self, state: IngestState) -> IngestState:
         """取检索文本的字符数和行数作为两个模拟维度。"""
         if state.document_path is not None:
-            bge = BgeEncoder.configured(self.model.config) if isinstance(self.model, IngestModel) else None
-            if bge is not None:
-                if state.require_ingest_access:
-                    state.require_ingest_access()
-                vectors = bge.encode([item.text for item in state.search_texts])
-                embeddings = tuple(Embedding(item.chunk_id, dense, sparse)
-                                   for item, (dense, sparse) in zip(state.search_texts, vectors, strict=True))
-                return replace(state, embeddings=embeddings, embedding_model_id=bge.model_id)
-            return replace(state, embeddings=self._encode(state.search_texts, state.require_ingest_access))
+            if self.model is None or not state.search_texts:
+                raise ValueError("真实向量编码需要本机模型配置及检索文本")
+            bge = BgeEncoder.configured(self.model.config)
+            subjects = subject_texts(state)
+            vectors = bge.encode([item.text for item in state.search_texts], check=state.require_ingest_access)
+            names = bge.encode(list(subjects.values()), check=state.require_ingest_access)
+            subject_vectors = tuple(
+                Embedding(key, dense, sparse) for key, (dense, sparse) in zip(subjects, names, strict=True)
+            )
+            embeddings = tuple(
+                Embedding(item.chunk_id, dense, sparse)
+                for item, (dense, sparse) in zip(state.search_texts, vectors, strict=True)
+            )
+            return replace(
+                state, embeddings=embeddings, subject_embeddings=subject_vectors, embedding_model_id=bge.model_id
+            )
         embeddings = tuple(
             Embedding(item.chunk_id, (float(len(item.text)), float(len(item.text.splitlines()))))
             for item in state.search_texts
         )
         return replace(state, embeddings=embeddings)
-
-
-    def _encode(self, texts: tuple[SearchText, ...], require_access=None) -> tuple[Embedding, ...]:
-        """分批提交检索文本，确保整份文档使用同一维度。"""
-        if self.model is None or not texts:
-            raise ValueError("真实向量编码需要模型配置及检索文本")
-        embeddings = []
-        for start in range(0, len(texts), 8):
-            batch = texts[start:start + 8]
-            if require_access:
-                require_access()
-            vectors = self.model.embed([item.text for item in batch])
-            embeddings.extend(Embedding(item.chunk_id, v) for item, v in zip(batch, vectors, strict=True))
-        if len({len(item.values) for item in embeddings}) != 1:
-            raise ValueError("编码批次维度不一致")
-        return tuple(embeddings)
 
 
 if __name__ == "__main__":
@@ -64,6 +56,6 @@ if __name__ == "__main__":
         config = load_config(PROJECT_ROOT / "configs/demo.yaml", args.env_file)
         state = replace(state, document_path=Path(state.filename))
         result = NodeGenerateEmbeddings(IngestModel(config))(state)
-        print("API 编码维度", len(result.embeddings[0].values))
+        print("本地编码维度", len(result.embeddings[0].values))
     else:
         print("模拟向量", NodeGenerateEmbeddings()(state).embeddings)

@@ -5,7 +5,8 @@ from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from app.repositories.reindex import enqueue_rebuild
 from starlette.datastructures import UploadFile as MultipartFile
 from pymongo.errors import DuplicateKeyError
 
@@ -41,7 +42,7 @@ async def check_file_field(request: Request):
 def upload_document(kb_id: Identifier, request: Request, response: Response, identity: Current,
                     file: Annotated[UploadFile, File()], parser: Annotated[str, Form()] = "auto",
                     company: Annotated[str, Form(max_length=128)] = "",
-                    year: Annotated[int | None, Form(ge=1, le=9999)] = None,
+                    year: Annotated[int | None, Form(ge=1900, le=2100)] = None,
                     document_type: Annotated[str, Form(max_length=128)] = "",
                     graph_scope: Annotated[str, Form(max_length=16)] = "off",
                     graph_sections: Annotated[str, Form(max_length=4096)] = "",
@@ -54,7 +55,7 @@ def upload_document(kb_id: Identifier, request: Request, response: Response, ide
         raise ApiError(422, "INVALID_INPUT", "文件名无效。")
     suffix = PureWindowsPath(filename).suffix.lower()
     allowed = {"auto", "pymupdf", "mineru", "mineru_api"} if suffix == ".pdf" else {"auto"}
-    if suffix not in {".txt", ".md", ".markdown", ".pdf"} or parser not in allowed:
+    if suffix not in {".txt", ".md", ".markdown", ".json", ".jsonl", ".pdf"} or parser not in allowed:
         raise ApiError(422, "INVALID_INPUT", "文件类型或解析器无效。")
     try:
         selection = parse_selection(graph_scope, graph_sections, graph_pages, is_pdf=suffix == ".pdf")
@@ -76,6 +77,11 @@ def upload_document(kb_id: Identifier, request: Request, response: Response, ide
             if selection and not app.permissions.libraries.find_one({"_id": kb_id, "graph_enabled": True}):
                 raise ApiError(422, "INVALID_INPUT", "该库未启用图谱。")
             row = enqueue(app.ingest_tasks, task, digest, user.id, options)
+            if row and row["status"] == "COMPLETED" and row["document_id"] in scope.document_ids[kb_id]:
+                published=app.permissions.publications.find_one({"knowledge_base_id":kb_id,
+                    "document_id":row["document_id"],"status":"READY"})
+                if published:
+                    row=app.ingest_tasks.rows.find_one({"_id":published["task_id"]}) or row
             if row and row["status"] == "COMPLETED" and row["document_id"] not in scope.document_ids[kb_id]:
                 raise ApiError(409, "INVALID_STATE", "当前无法提交该文件。")
     except Exception:
@@ -111,7 +117,7 @@ def visible_task(request, identity, task_id):
         raise ApiError(404, "NOT_FOUND", "资源不可用。")
     kb = row["knowledge_base_id"]
     _, scope = manage_library(request, identity, kb)
-    if row["status"] == "COMPLETED" and row["document_id"] not in scope.document_ids[kb]:
+    if (row["status"] == "COMPLETED" or row.get("replaces")) and row["document_id"] not in scope.document_ids[kb]:
         raise ApiError(404, "NOT_FOUND", "资源不可用。")
     return row
 
@@ -133,3 +139,30 @@ def cancel_task(task_id: Identifier, request: Request, identity: Current) -> Ing
         if not updated:
             raise ApiError(409, "INVALID_STATE", "任务已结束。")
         return IngestTask.model_validate(updated)
+
+
+class Correction(BaseModel):
+    company: str = Field("",max_length=128)
+    year: int | None = Field(None,ge=1900,le=2100)
+    document_type: str = Field("",max_length=128)
+    ticker: str = Field("",max_length=32)
+    aliases: list[Identifier] = Field(default_factory=list,max_length=16)
+
+
+@router.post("/documents/{document_id}/reindex",status_code=202,responses=error_responses(404,409,422))
+def reindex(document_id: Identifier, kb_id: Identifier, data: Correction, request: Request,
+            identity: Current) -> IngestTask:
+    app=request.app.state
+    request.state.audit_objects=[kb_id]
+    with app.account_lock:
+        user,scope=manage_library(request,identity,kb_id)
+        row=app.permissions.publications.find_one({"knowledge_base_id":kb_id,"document_id":document_id,
+                                                   "status":"READY"})
+        if not row or document_id not in scope.document_ids[kb_id]:
+            raise ApiError(404,"NOT_FOUND","资源不可用。")
+        try:
+            task=enqueue_rebuild(app,row,user.id,data.model_dump(exclude_unset=True))
+        except ValueError:
+            raise ApiError(409,"INVALID_STATE","请检查队列、原件或图谱状态。") from None
+    app.ingest_wakeup.set()
+    return task

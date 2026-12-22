@@ -1,5 +1,6 @@
 """把 Markdown、PDF 和 MinerU 解析结果统一为顺序内容块。"""
 
+from dataclasses import replace
 from hashlib import file_digest
 from json import loads
 from pathlib import Path
@@ -7,7 +8,7 @@ from re import match
 
 from app.adapters.figure_images import MAX_IMAGE_BYTES, image_reference
 from app.adapters.mineru_content import caption, image_rows
-from app.adapters.pdf_layout import page_sections, read_page, running_margins
+from app.adapters.pdf_layout import page_sections, read_layout, running_margins
 from app.adapters.pdf_parser import open_pdf
 
 from .state import ContentBlock
@@ -19,13 +20,15 @@ def markdown_blocks(text: str):
     lines = []
     start = 1
     fence = None
+    in_table=False
     for number, line in enumerate(text.split("\n"), 1):
         opening = match(r"^ {0,3}(`{3,}|~{3,})", line)
         if opening:
             marker = opening[1][0]
             fence = marker if fence is None else (None if fence == marker else fence)
         heading = match(r"^ {0,3}(#{1,6})\s+(.+)", line) if fence is None else None
-        if heading or (not line.strip() and fence is None):
+        is_table=fence is None and line.strip().startswith("|") and line.count("|")>=2
+        if heading or (not line.strip() and fence is None) or is_table!=in_table:
             if lines:
                 yield "\n".join(lines), start, number - 1, "/".join(section.values()) or None
                 lines.clear()
@@ -33,6 +36,7 @@ def markdown_blocks(text: str):
                 level = len(heading[1])
                 section = {depth: title for depth, title in section.items() if depth < level}
                 section[level] = heading[2].strip()
+        in_table=is_table
         if line.strip() or fence is not None:
             if not lines:
                 start = number
@@ -52,9 +56,9 @@ def from_pdf(path: Path):
     with open_pdf(path) as document:
         recurring = running_margins(document)
         for page, section in zip(document, page_sections(document), strict=True):
-            for text in read_page(page, recurring):
+            for text,bbox in read_layout(page, recurring):
                 blocks.append(ContentBlock(len(blocks) + 1, text, 1, len(text.split("\n")),
-                                           page=page.number + 1, section=section))
+                                           page=page.number + 1, section=section,bbox=bbox))
     return tuple(blocks)
 
 
@@ -94,7 +98,7 @@ def mineru_blocks(rows: list[dict]):
         if page is None and "page_idx" in source:
             page = source["page_idx"] + 1
         row = {"text": text, "page": page, "section": source.get("section") or "/".join(section.values()) or None}
-        yield manifest_block(index, row)
+        yield replace(manifest_block(index, row), bbox=tuple(source.get("bbox") or ()))
 
 
 def manifest_block(index: int, row: dict) -> ContentBlock:

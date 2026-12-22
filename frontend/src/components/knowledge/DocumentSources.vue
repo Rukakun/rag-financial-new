@@ -15,7 +15,9 @@ onMounted(() => load(0))
 
 function locate(chunk: Chunk) {
   const lines = chunk.start_line === chunk.end_line ? `第 ${chunk.start_line} 行` : `第 ${chunk.start_line}–${chunk.end_line} 行`
-  return [chunk.page ? `第 ${chunk.page} 页` : undefined, chunk.section,
+  const table = chunk.chunk_type === 'table' ? '表格 · ' + chunk.row_count + ' 行'
+    : chunk.row_index ? '表格第 ' + chunk.row_index + ' 行' : undefined
+  return [table, chunk.quality === 'low' ? '需复核' : undefined, chunk.source_path, chunk.page ? `第 ${chunk.page} 页` : undefined, chunk.section,
     chunk.paragraph ? `第 ${chunk.paragraph} 段` : undefined, chunk.start_line ? lines : undefined].filter(Boolean).join(' · ')
 }
 

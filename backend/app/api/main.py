@@ -158,7 +158,7 @@ def application() -> FastAPI:
     db = client.get_database(env["MONGO_DB_NAME"], write_concern=WriteConcern(w="majority"))
     bootstrap = (env.get("AUTH_BOOTSTRAP_USERNAME") or "", env.get("AUTH_BOOTSTRAP_PASSWORD") or "")
     txt_services = None
-    if env.get("MILVUS_URL") and env.get("EMBEDDING_MODEL"):
+    if env.get("MILVUS_URL"):
         txt_services = IngestModel(config), TxtSearch(TxtIndex(config))
     return create_app(db, secret=env.get("AUTH_JWT_SECRET") or "",
                       origin=env.get("AUTH_ORIGIN") or "http://127.0.0.1:8000", bootstrap=bootstrap,

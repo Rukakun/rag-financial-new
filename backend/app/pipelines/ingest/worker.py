@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app.adapters import mineru
 
+from app.repositories.reindex import copy_original, reuse_pdf
 from app.repositories.ingest_cleanup import clean_unpublished
 from app.repositories.txt_publication import PublicationUncertain, TxtPublication
 from app.repositories.txt_relations import TxtRelations
@@ -56,19 +57,23 @@ def checkpoint(app, row, stage):
     if not task or not user or app.permissions.deletions.find_one({"_id": key}, {"_id": 1}):
         raise TaskStopped
     try:
-        calculate_scope(app.permissions, user, "manage", (row["knowledge_base_id"],))
+        scope = calculate_scope(app.permissions, user, "manage", (row["knowledge_base_id"],))
+        if row.get("replaces") and (key["doc"] not in scope.document_ids[key["kb"]] or
+            not app.permissions.publications.find_one({"_id":key,"task_id":row["replaces"],"status":"READY"})):
+            raise TaskStopped
     except ScopeDenied:
         raise TaskStopped from None
-    app.ingest_tasks.rows.update_one({"_id": row["_id"]}, {"$set": {"stage": stage}})
+    if task.get("stage")!=stage:
+        app.ingest_tasks.rows.update_one({"_id": row["_id"]}, {"$set": {"stage": stage}})
 
 
 def process(app, row):
     options = row["options"]
-    metadata = DocumentMetadata(options.get("company", ""), options.get("year"), options.get("document_type", ""))
+    metadata = DocumentMetadata(options.get("company", ""), options.get("year"), options.get("document_type", ""), options.get("ticker",""),tuple(options.get("aliases",())))
     state = replace(demo_state(), sample_text="", task_id=row["_id"], filename=row["filename"],
                     knowledge_base_id=row["knowledge_base_id"], document_id=row["document_id"],
                     document_path=original_path(app.upload_root, row["_id"], row["filename"]),
-                    metadata=metadata, parser=options.get("parser", "auto"))
+                    metadata=metadata, replaces=row.get("replaces",""), parser=options.get("parser", "auto"))
     if not app.txt_services:
         app.ingest_tasks.finish(state.task_id, "FAILED", error_code="INDEX_UNAVAILABLE")
         return
@@ -101,13 +106,21 @@ def process(app, row):
         with app.account_lock:
             checkpoint(app, row, STAGES[position])
             current = replace(current, require_ingest_access=lambda: require_stage_access(STAGES[position]))
-            if position == 3 and current.document_path.suffix.lower() == ".pdf":
+            if position == 3 and not current.replaces and current.document_path.suffix.lower() == ".pdf":
                 source = current
                 current = replace(source, capture_figures=lambda: capture_pdf_figures(
                     app, source, model, lambda: require_stage_access("figures"),
                 ))
-            if position == 9:
-                return publish_task(app, node, current, relations)
+        if current.replaces and position == 0:
+            copy_original(app,current)
+        if current.replaces and position == 1 and current.document_path.suffix.lower() == ".pdf":
+            return reuse_pdf(app,current)
+        if position == 9:
+            # 回读体积较大，在锁外核验，避免阻塞登录、问答和取消。
+            publication.verify_indexes(current)
+            with app.account_lock:
+                checkpoint(app,row,STAGES[position])
+                return publish_task(app, node, replace(current,indexes_verified=True), relations)
         if position == 8 and relations is not None:
             try:
                 return node(current)
@@ -151,6 +164,8 @@ def record_failure(app, task_id, error):
     code = "INGEST_FAILED"
     if node_name.startswith(("a_", "b_", "c_")) and isinstance(cause, ValueError):
         code = "INVALID_DOCUMENT"
+    if node_name.startswith("g_"):
+        code = "LOCAL_BGE_UNAVAILABLE"
     if isinstance(cause, ParserError):
         code = str(cause)
     if isinstance(cause, TaskStopped):

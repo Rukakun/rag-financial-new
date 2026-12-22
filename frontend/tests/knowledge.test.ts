@@ -63,3 +63,15 @@ test('PDF 页面返回 PNG 与物理总页数，缺少有效页数时不接受�
   expect(fetcher.mock.calls[0]?.[0]).toBe('/api/v1/documents/report/file/pages/3?kb_id=bank')
   await expect(readPdfPage('bank', 'report', 3, signal)).rejects.toThrow('PDF 总页数无效')
 })
+
+test('JSONL 只提交文件，自动识别信息并默认关闭图谱', async () => {
+  fetcher.mockResolvedValueOnce(Response.json({ duplicate: false, document_id: 'doc', task_id: 'new' }))
+  const file = new File(['{"name":"demo"}'], 'data.jsonl')
+  await uploadDocument('reports', file, {
+    parser: 'mineru', company: '', year: '', document_type: '',
+    graph_scope: 'off', graph_sections: '', graph_pages: '',
+  }, signal)
+  expect(Array.from((fetcher.mock.calls[0]?.[1]?.body as FormData).entries())).toEqual([
+    ['file', file], ['parser', 'auto'], ['graph_scope', 'off'],
+  ])
+})

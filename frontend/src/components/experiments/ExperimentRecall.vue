@@ -22,6 +22,10 @@ const emit = defineEmits<{ source: [hit: ExperimentHit]; edge: [edge: GraphEdge]
             <button type="button" class="text-action" @click="emit('source', hit)">{{ hitName(hit) }}</button>
             <span class="muted">原始分 {{ scoreText(hit.score) }}</span>
           </div>
+          <p v-if="hit.locator?.chunk_type === 'table'" class="muted">
+            表格 · {{ hit.locator.row_count }} 行 {{ hit.locator.quality === 'low' ? '· 质量待核对' : '' }}
+          </p>
+          <p v-if="hit.locator?.source_path" class="muted">{{ hit.locator.source_path }}</p>
           <p class="experiment-excerpt">{{ hit.text }}</p>
           <ol v-if="hit.path.length" class="graph-edges" aria-label="关系路径">
             <li v-for="(edge, index) in hit.path" :key="index">

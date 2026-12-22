@@ -20,6 +20,11 @@ export interface LibraryDocument {
   error_code: string | null
   warnings: string[]
   graph_ready: boolean
+  index_kind?: string
+  metadata_sources?: string[]
+  ticker?: string
+  aliases?: string[]
+  rebuild_task_id?: string
   company: string
   year: number | null
   document_type: string

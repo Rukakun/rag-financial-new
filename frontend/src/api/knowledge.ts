@@ -24,6 +24,11 @@ export interface IngestTask {
 }
 export interface Chunk {
   chunk_id: string
+  source_path?: string
+  chunk_type?: string
+  row_index?: number
+  row_count?: number
+  quality?: string
   ordinal: number
   paragraph: number
   start_line: number
@@ -61,6 +66,14 @@ export function uploadDocument(kbId: string, file: File, options: UploadOptions,
   if (options.graph_scope === 'sections') body.set('graph_sections', options.graph_sections.trim())
   if (options.graph_scope === 'pages') body.set('graph_pages', options.graph_pages.trim())
   return json<UploadResult>(libraryPath(kbId) + '/documents', { method: 'POST', body, signal })
+}
+
+export function reindex(doc: LibraryDocument, body: {
+  company: string; ticker: string; year: number | null; document_type: string; aliases: string[]
+}, signal: AbortSignal) {
+  return json<IngestTask>(documentPath(doc.document_id, doc.knowledge_base_id, '/reindex'), {
+    method: 'POST', body, signal,
+  })
 }
 
 export function readDocument(kbId: string, id: string, signal: AbortSignal) {

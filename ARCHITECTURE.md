@@ -2,7 +2,7 @@
 
 为本机演示的客服和投研人员提供有出处的金融问答。管理员能复核资料如何被加工、召回和引用。
 
-**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。P6-01 已接入本人会话、轮次来源依赖和三轮记忆，见 [memory.py](backend/app/pipelines/query/memory.py)。P6-02 已接入五类回答与逐条引用校验，见 [answer_text.py](backend/app/pipelines/query/answer_text.py)。原 graph.py 运行离线样例。三路召回与线上重排已实测。当前开发使用 Embedding 和 Rerank API，GPU 服务待接入。环境初始化见 [README](README.md)。
+**当前阶段**　P4 的多格式入库、图表回查、三路索引与范围化图谱已接入 [本机 API](backend/app/api/README.md)。P5 在 [live_graph.py](backend/app/pipelines/query/live_graph.py) 编排在线问答与实验。P6-01 已接入本人会话、轮次来源依赖和三轮记忆，见 [memory.py](backend/app/pipelines/query/memory.py)。P6-02 已接入五类回答与逐条引用校验，见 [answer_text.py](backend/app/pipelines/query/answer_text.py)。原 graph.py 运行离线样例。三路召回与线上重排已实测。P9-01 的新入库与对应查询使用本机常驻 BGE-M3，重排和选证继续调用 API。环境初始化见 [README](README.md)。
 
 ## 从一份年报到一次回答
 
@@ -49,7 +49,7 @@ tests/unit/      # 离线运行顺序与状态测试
 
 | 所有者 | 输入与产物 | 最终去向 |
 |---|---|---|
-| 入库 IngestState | 文件与任务标识 → 内容块、图表、切片、索引和发布结果 | 原件与图片存本地，任务、切片原文与发布状态存 MongoDB，索引存 Milvus，关系证据存 Neo4j |
+| 入库 IngestState | 文件与任务标识 → 内容块、图表、切片、索引和发布结果 | 原件与图片存本地，任务、切片原文与发布状态存 MongoDB，切片正文同时存 Milvus，关系证据存 Neo4j |
 | 权限 AccessScope | 当前身份、操作、选库 → 允许的库与文档 | 账号、组、授权及审计存 MongoDB，范围仅在请求内有效 |
 | 问答 QueryState | 问题、本人最近 3 轮、范围 → 查询计划、候选、排名、证据、回答 | 本人会话及来源依赖存 MongoDB，正文与引用用 SSE 返回，实验结果仅返回本次请求 |
 
@@ -68,3 +68,9 @@ Python 3.11 模块化单体。FastAPI 只处理请求、鉴权入口与响应。
 智能问答页面用本人会话 API 加载历史，用 SSE 维护当前轮次的进度、正文和引用。断流后重新读取轮次确认终态。来源核对复用鉴权后的 PDF、图表和切片请求，引用使用库、文档与切片标识定位。
 
 检索实验台调用与问答共用的检索流程，在证据构建处结束。实验参数和结果保留在页面内存中，两次 HyDE 运行各自保留参数与 Trace ID。问答与实验台经当前身份的内存状态一次性交接问题。
+
+## 金融文档的版本与召回
+
+[结构化解析](backend/app/pipelines/ingest/json_source.py) 和 [切片](backend/app/pipelines/ingest/chunking.py) 保留物理页、标题、段落偏移及 JSON 路径。[本地模型](backend/app/adapters/bge_m3.py) 通过单进程管道分批编码。[共享集合](backend/app/repositories/financial_index.py) 为主体及内容各建 Dense、Sparse 和 BM25，按模型版本隔离。MongoDB 保存原始结构、切片、版本清单和发布指针。读路径取实时权限与 READY 交集，按库、文档、版本三元组预过滤，Milvus 随命中直返原文。只有扩展邻接、父表、核验计数、预览等操作需要回读 MongoDB 原文。
+
+[重建](backend/app/repositories/reindex.py) 沿用文档 ID 和权限，生成独立任务及文件副本。核验与复权通过后按预期旧版本条件更新发布记录。历史版本保留供回退及旧引用查看。主动删除文档清理各版本，禁止删除共享集合。[逐项选证](backend/app/pipelines/query/coverage.py) 负责补检、核算与缺证说明。

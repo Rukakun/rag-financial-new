@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import replace
 
+from app.repositories.financial_index import collections
 from app.repositories.txt_publication import TxtPublication
 from app.repositories.txt_relations import TxtRelations
 
@@ -45,11 +46,17 @@ class NodeVerifyAndPublish(NodeBase):
         originals = {block.paragraph: block.text for block in state.blocks}
         captions = {figure.asset_id: figure.caption for figure in state.figure_descriptions}
         for chunk in state.chunks:
+            if chunk.spans:
+                parts = [originals[p][start:start+size] for p,start,size in chunk.spans]
+                if "\n".join(parts) != chunk.text:
+                    raise ValueError("拼合切片无法回查")
+                continue
             offset = chunk.paragraph_offset
             raw = captions[chunk.asset_id] if chunk.asset_id else originals[chunk.paragraph]
             if offset is None or offset < 0 or raw[offset:offset + len(chunk.text)] != chunk.text:
                 raise ValueError("切片无法按原始位置回查")
-        self.publication.verify_indexes(state)
+        if not state.indexes_verified:
+            self.publication.verify_indexes(state)
         try:
             persisted = self.relations.read(state) if self.relations is not None and state.graph_ready else ()
         except Exception as error:
@@ -58,6 +65,7 @@ class NodeVerifyAndPublish(NodeBase):
             raise GraphVerificationFailed("Neo4j 关系回读不一致")
         result = PublishedResult(
             len(state.indexed_chunk_ids), len(state.relations),
+            collections(state.embedding_model_id)[0] if state.subject_embeddings else
             self.publication.index.collection_name(state.task_id),
         )
         self.publication.publish(state, result)

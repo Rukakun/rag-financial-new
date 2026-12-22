@@ -48,6 +48,15 @@ def purge_document(app, row):
         index.drop_staging(state)
         if row["graph"]:
             TxtRelations(index.config).drop_staging(state)
+    others = {"knowledge_base_id":state.knowledge_base_id,"document_id":state.document_id,
+              "_id":{"$ne":task_id}}
+    for other in app.ingest_tasks.rows.find(others):
+        previous = replace(state,task_id=other["_id"])
+        if row["indexed"]:
+            index.drop_staging(previous)
+        remove_local(app.upload_root,previous.task_id,state.filename)
+        app.db.rag_demo_publication_history.delete_one({"_id":previous.task_id})
+        app.ingest_tasks.rows.delete_one({"_id":previous.task_id})
     remove_local(app.upload_root, task_id, state.filename)
     app.permissions.publications.delete_one({"_id": row["_id"], "task_id": task_id, "status": "DELETING"})
     app.permissions.rules.delete_one({"_id": row["_id"]})

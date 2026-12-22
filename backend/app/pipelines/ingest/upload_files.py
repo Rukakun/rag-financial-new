@@ -16,7 +16,7 @@ def original_path(root: Path, task_id: str, filename: str = "file.txt") -> Path:
     if len(task_id) != 32 or any(char not in "0123456789abcdef" for char in task_id):
         raise ValueError("无效任务标识")
     suffix = Path(filename).suffix.lower()
-    if suffix not in {".txt", ".md", ".markdown", ".pdf"}:
+    if suffix not in {".txt", ".md", ".markdown", ".json", ".jsonl", ".pdf"}:
         raise ValueError("文件类型无效")
     return root / (task_id + suffix)
 

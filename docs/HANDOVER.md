@@ -30,5 +30,5 @@ foreach ($module in 'query.nodes.d_rank_evidence','ingest.graph','query.graph') 
 本轮按组件自动化排练，真实服务覆盖依赖探测和 API 工厂冷启动。未从空机安装或在浏览器连跑五步。完整业务证据见 [P8-01 与 P8-02](ACCEPTANCE.md#p8-01-回归)。
 
 - 若刷新后掉线，检查浏览器使用 127.0.0.1、端口与 AUTH_ORIGIN 一致，重启时签名密钥保持不变。
-- 默认托管配置只建 Dense 索引。三路演示需匹配的双向量编码器与独立索引。模型版本不匹配时重新入库。GPU 切换对照 BT-06 待部署。
+- P9-01 新任务默认本机 BGE-M3 双向量与 Milvus 内置 BM25。旧 Dense 文档需在详情中重建后才可使用三路。模型版本不匹配时重新入库。GPU 切换对照 BT-06 待部署。
 - MinerU 曾在隔离样本解析失败。失败时查看任务与 Trace ID，核对无发布后再重交。SSE 中断后先重读历史确认终态。

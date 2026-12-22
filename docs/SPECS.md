@@ -298,3 +298,9 @@ data: {"trace_id":"tr_12","turn_id":"turn_12","seq":3,"event":"done","data":{"st
 - 响应前发现权限不足按 SP-01 处理。流中失权时停止后续内容和引用，连接可写时发 `error(ACCESS_REVOKED)`、`done(FAILED)`。禁用或撤权后不允许历史和追问恢复证据。
 - 前端新增 `/login`、`/admin`、`/profile`。用户管理分配固定角色和组，权限入口放在库和文档详情。路由根据本人能力控制显示，后端对直接请求独立校验。
 - 逐项执行 [PT-01～08](PERMISSIONS.md)，对照 HTTP 响应、实际送入检索与模型的样本 ID、审计结果和 Trace ID。
+
+## P9-01　金融资料导入与检索补充
+
+- SP-02 兼容单文件 JSON 和 JSONL。主体、报告年度和类型均可选。管理者对可见 READY 文档使用 `POST /documents/{document_id}/reindex?kb_id=...`，202 返回 IngestTask，重建中、无可复用任务、已有图谱或队列已满返回 409。上传与重建均不改变文档可见范围。
+- SP-03 对结构化来源新增 source_path、chunk_type、table_id、parent_chunk_id、row_index、row_count 和 quality。详情显示 index_kind、ticker、aliases 与 metadata_sources。切片序号仅用于排序。新索引以版本与逻辑键生成主键。
+- SP-04～06 子问 subquestions 独立于分析扩展，实验结果含逐问候选、入选及父表数量。新版本通过 Milvus 直接返回切片。SP-08 在年份之外按子问核验引用，缺失项明确说明。

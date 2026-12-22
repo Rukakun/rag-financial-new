@@ -2,19 +2,19 @@
 
 from ..answer_text import CHAT_TEXT, CLARIFY_TEXT
 from ..live_state import LiveState
-from ..txt_answer import TxtAnswer, select_answer
+from ..txt_answer import TxtAnswer
+from ..coverage import complete_answer
 from ..state import QueryState, QueryUpdate, demo_input
 
 
 def answer(state: LiveState):
     """闲聊与澄清直接给固定文案，其余交给选证模型并校验引用。"""
-    plan, services = state["understanding"], state["services"]
+    plan = state["understanding"]
     if plan.intent == "CHAT":
         return {"answer": TxtAnswer(CHAT_TEXT, kind="CHAT")}
     if plan.clarify:
         return {"answer": TxtAnswer(CLARIFY_TEXT, kind="CLARIFY")}
-    evidence = tuple(hit.locator or hit for hit in state["selected"] if hit.locator or hit.url)
-    return {"answer": select_answer(plan.resolved, evidence, services.model, services.check)}
+    return complete_answer(state)
 
 
 def process(state: QueryState) -> QueryUpdate:

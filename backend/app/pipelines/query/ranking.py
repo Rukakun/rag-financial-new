@@ -52,7 +52,7 @@ def apply_scores(ranking, scores):
         ranking[index].rerank_score = score
 
 
-def select(ranking, sources, entities) -> list[Hit]:
+def select(ranking, sources, entities,limit=5) -> list[Hit]:
     """优先保留各主体排名最高的来源，再按排序补齐。"""
     ordered = sorted(ranking, key=lambda row: row.rerank_rank or row.fused_rank)
     hits = [sources[row.key] for row in ordered]
@@ -61,7 +61,7 @@ def select(ranking, sources, entities) -> list[Hit]:
         match = next((hit for hit in hits if entity in hit.text), None)
         if match:
             preferred.add(match.key)
-    return sorted(hits, key=lambda hit: hit.key not in preferred)[:5]
+    return sorted(hits, key=lambda hit: hit.key not in preferred)[:limit]
 
 
 def passages(selected):

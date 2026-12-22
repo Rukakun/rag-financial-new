@@ -69,9 +69,16 @@ def vector_hits(services, rows, channel, encoded, limit):
     """编码只匹配同版本的发布，独立索引在查询前已按文档过滤。"""
     if not rows:
         return []
-    services.check()
     index = services.index
     hits = []
+    from .financial_search import hits as shared_hits
+    shared=[r for r in rows if r.index_kind=="financial_v2"]
+    if shared:
+        hits.extend(shared_hits(services,shared,channel,encoded,limit))
+        rows=[r for r in rows if r.index_kind!="financial_v2"]
+        if not rows:
+            return sorted(hits,key=lambda hit:(-hit.score,hit.key))[:limit]
+    services.check()
     with index.mongo() as db, index.milvus() as vectors:
         for row in rows:
             name = index.collection_name(row.task_id)

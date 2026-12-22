@@ -90,7 +90,33 @@ def _page_tables(page):
     return tables
 
 
+def _aligned_text(lines):
+    """无框表必须有至少三行、列数一致且各列起点对齐。"""
+    rows=[]
+    for line in lines:
+        text="".join(s["text"] for s in line["spans"]).strip()
+        if not text:
+            continue
+        x,y=line["bbox"][:2]
+        if not rows or abs(y-rows[-1][0][1])>2:
+            rows.append([])
+        rows[-1].append((x,y,text))
+    if len(rows)<3 or len(rows[0])<2:
+        return None
+    if any(len(row)!=len(rows[0]) or any(abs(cell[0]-base[0])>10
+               for cell,base in zip(row,rows[0])) for row in rows):
+        return None
+    if any(b[0]-a[0]<20 for a,b in zip(rows[0],rows[0][1:])):
+        return None
+    return "\n".join(" | ".join(cell[2] for cell in row) for row in rows)
+
+
 def read_page(page, recurring: set[str]) -> Iterator[str]:
+    for text,_ in read_layout(page,recurring):
+        yield text
+
+
+def read_layout(page, recurring: set[str]):
     """按版面顺序输出正文块和识别出的表格行。"""
     tables = []
     try:
@@ -98,14 +124,16 @@ def read_page(page, recurring: set[str]) -> Iterator[str]:
     except (RuntimeError, ValueError):
         pass
     segments = []
+    aligned={b["number"]:_aligned_text(b["lines"])
+             for b in page.get_text("dict",flags=pymupdf.TEXTFLAGS_TEXT)["blocks"] if b["type"]==0}
     for block in page.get_text("blocks"):
         if block[6] != 0 or (is_margin(page, block) and block[4].strip() in recurring):
             continue
         if any(bounds.contains(pymupdf.Rect(block[:4])) for bounds, _ in tables):
             continue
-        segments.append((block[1], block[0], block[4]))
+        segments.append((block[1], block[0], aligned.get(block[5]) or block[4],tuple(block[:4])))
     for bounds, content in tables:
-        segments.append((bounds.y0, bounds.x0, content))
-    for _, _, text in sorted(segments):
+        segments.append((bounds.y0, bounds.x0, content,tuple(bounds)))
+    for _, _, text, bbox in sorted(segments):
         if text.strip():
-            yield text
+            yield text,bbox

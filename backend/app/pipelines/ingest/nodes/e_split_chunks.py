@@ -1,6 +1,6 @@
 """生成可定位的正文切片。"""
 
-from collections.abc import Iterator
+from ..chunking import split
 from dataclasses import replace
 
 from ..base import NodeBase
@@ -15,16 +15,11 @@ class NodeSplitChunks(NodeBase):
     def process(self, state: IngestState) -> IngestState:
         """按文档和段落编号生成可回查的切片标识。"""
         if state.document_path is not None:
-            originals = {block.paragraph: block for block in state.blocks}
-            chunks = tuple(
-                chunk
-                for block in state.cleaned_blocks
-                for chunk in self._split_block(state.document_id, block, originals[block.paragraph])
-            )
+            chunks = tuple(split(state))
             figure_chunks = tuple(
                 Chunk(f"{state.document_id}-figure-{figure.asset_id}", figure.paragraph, figure.caption,
                       1, max(1, len(figure.caption.splitlines())), 0, figure.page, asset_id=figure.asset_id,
-                      figure_kind=figure.kind or None, figure_title=figure.title or None)
+                      chunk_type="figure", figure_kind=figure.kind or None, figure_title=figure.title or None)
                 for figure in state.figure_descriptions if figure.asset_id is not None
             )
             return replace(state, chunks=chunks + figure_chunks)
@@ -33,28 +28,6 @@ class NodeSplitChunks(NodeBase):
             for block in state.cleaned_blocks
         )
         return replace(state, chunks=chunks)
-
-
-    @staticmethod
-    def _split_block(document_id: str, block: ContentBlock, original: ContentBlock) -> Iterator[Chunk]:
-        """优先整行切分，原始段落与字符偏移共同定位切片。"""
-        limit = 1600
-        offset = len(original.text) - len(original.text.lstrip())
-        if original.start_line is None or original.text[offset:offset + len(block.text)] != block.text:
-            raise ValueError("切片无法对应原始段落")
-        start, line, part = 0, original.start_line + original.text[:offset].count("\n"), 1
-        while start < len(block.text):
-            end = min(start + limit, len(block.text))
-            if end < len(block.text):
-                end = split_boundary(block.text, start + limit // 2, end)
-            text = block.text[start:end]
-            breaks = text.count("\n")
-            end_line = line + breaks - int(text.endswith("\n"))
-            yield Chunk(
-                f"{document_id}-{block.paragraph}-{part}",
-                block.paragraph, text, line, end_line, offset + start, original.page, original.section,
-            )
-            start, line, part = end, line + breaks, part + 1
 
 
 def split_boundary(text: str, lower: int, upper: int, separators=("\n\n", "\n", "。", "；", " ")) -> int:

@@ -41,6 +41,7 @@ class Understanding(BaseModel):
     rewrite: str = ""  # 单条独立改写
     entities: list[str] = []  # 查询实体
     years: list[int] = []  # 明确年份
+    subquestions: list[str] = []  # 逐项作答的指标
     expansions: list[str] = []  # 分析子问题
     clarify: bool = False  # 需要澄清
     conceptual: bool = False  # 适合假设文档

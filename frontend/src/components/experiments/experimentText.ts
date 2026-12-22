@@ -5,6 +5,16 @@ export const channelLabel: Record<string, string> = {
   'dense.raw': 'Dense 原问题', 'dense.rewrite': 'Dense 改写', 'dense.hyde': 'Dense HyDE',
   'sparse.raw': 'Sparse 原问题', 'bm25.raw': 'BM25 原问题', 'graph.path': 'Graph 关系路径', 'web.search': 'MCP 网页',
 }
+for (const name of ['dense', 'sparse', 'bm25']) {
+  const label = channelLabel[name]
+  channelLabel[name + '.subject'] = label + ' 主体定位'
+  channelLabel[name + '.terms'] = label + ' 双语术语'
+  channelLabel[name + '.table.raw'] = label + ' 表格'
+  for (let i = 1; i <= 6; i++) {
+    channelLabel[name + '.part.' + i] = label + ' 子问题 ' + i
+    channelLabel[name + '.table.part.' + i] = label + ' 表格 · 子问题 ' + i
+  }
+}
 export const stageLabel: Record<string, string> = {
   understand: '理解问题', enhance: '扩展与 HyDE', retrieve: '召回', rank: '融合与重排',
 }

@@ -25,7 +25,15 @@ class Experiment(Options):
     kb_ids: list[Identifier] = Field(min_length=1, max_length=20)
 
 
+class PartEvidence(BaseModel):
+    question: str
+    candidates: int
+    selected: int
+    tables: int
+
+
 class ExperimentResult(BaseModel):
+    coverage: list[PartEvidence] = []
     understanding: Understanding
     lists: dict[str, RecallList]
     ranking: list[Ranked]
@@ -116,4 +124,12 @@ def run_experiment(payload: Experiment, request: Request, identity: Current):
     """仅返回实验白名单字段，排除服务配置、权限和运行对象。"""
     result = execute(request, identity, payload, True)
     fields = ("understanding", "lists", "ranking", "context", "node_ms", "rerank_status")
-    return {"trace_id": request.state.trace_id, **{key: result[key] for key in fields}}
+    coverage=[]
+    selected={hit.key for hit in result["selected"]}
+    for i,question in enumerate(result["understanding"].subquestions,1):
+        hits={hit.key:hit for name,channel in result["lists"].items()
+              if name.endswith(f".part.{i}") for hit in channel.hits}
+        keys=selected.intersection(hits)
+        tables=sum(1 for k in keys if hits[k].locator and hits[k].locator.chunk_type=="table")
+        coverage.append(PartEvidence(question=question,candidates=len(hits),selected=len(keys),tables=tables))
+    return {"trace_id": request.state.trace_id,"coverage":coverage, **{key: result[key] for key in fields}}

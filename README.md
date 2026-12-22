@@ -10,7 +10,7 @@
 
 后端和命令行默认读取仓库根目录的 `.env`，与工作目录无关。可用命令行 `--env-file` 或进程变量 `RAG_DEMO_ENV_FILE` 另选文件，前者优先。另选文件不会合并默认文件。默认文件缺失时仍可使用进程变量，显式文件缺失会报错。
 
-`OPENAI_API_BASE` 是兼容 API 的基础地址，`LLM_DEFAULT_MODEL` 是模型名，`OPENAI_API_KEY_ALI` 是密钥。Embedding 共用地址和密钥，模型由 `EMBEDDING_MODEL` 指定。进程变量优先，修改配置后重启后端。不要提交环境文件。
+`OPENAI_API_BASE` 是兼容 API 的基础地址，`LLM_DEFAULT_MODEL` 是模型名，`OPENAI_API_KEY_ALI` 是密钥。旧版 Dense 的 Embedding 共用地址和密钥，模型由 `EMBEDDING_MODEL` 指定。进程变量优先，修改配置后重启后端。不要提交环境文件。
 
 按下方「真实服务回归」配置编码与重排。设置 `MONGO_URL`、独立演示库 `MONGO_DB_NAME`、`MILVUS_URL` 及[相关依赖](backend/app/api/README.md)。在本地文件或后端进程中提供随机生成且固定的 `AUTH_JWT_SECRET`（至少 32 字节）。空库首次启动还需 `AUTH_BOOTSTRAP_USERNAME`、`AUTH_BOOTSTRAP_PASSWORD`（12～128 字符），确认管理员可登录后移除这两项。
 
@@ -102,13 +102,16 @@ MongoDB 读取 `MONGO_URL` 和 `MONGO_DB_NAME`，Milvus 读取 `MILVUS_URL` 和�
 
 ## 真实服务回归
 
-先运行依赖探测，再按[本机 API](backend/app/api/README.md)和[前端运行说明](frontend/README.md)启动。当前采用托管 API。启动环境和环境文件中留空 `BGE_PYTHON`，设置 `RERANK_PROVIDER=api` 和 `TEXT_RERANK_MODEL=qwen3.7-text-rerank`。联网和在线重排分别需要安装 `mcp` 和 `dashscope` 的 Python，可用 `MCP_PYTHON`、`RERANK_PYTHON` 显式指定。此配置新建 Dense 索引。已有 BGE-M3 三路索引需要兼容的编码器，GPU 服务器上的 Dense、Sparse 和重排服务待接入。
+先运行依赖探测，再按[本机 API](backend/app/api/README.md)和[前端运行说明](frontend/README.md)启动。新建索引需配置本机 BGE-M3。创建独立模型环境或复用含 FlagEmbedding 和相应 PyTorch 的现有环境，设置 `BGE_M3_PATH` 指向含 tokenizer、主权重与 `sparse_linear.pt` 的目录。用 `BGE_PYTHON` 指定解释器，留空时检查 Windows 基础环境和当前 Python。默认 `BGE_DEVICE=cuda:0`、`BGE_FP16=true`、`BGE_BATCH_SIZE=4`。CUDA 不可用或显存不足时同模型转 CPU。编码失败终止新任务，旧 Dense 仍按原模型读取。重排用 `RERANK_PROVIDER=api`，`RERANK_PYTHON` 可显式指定已安装 dashscope 的解释器。
+
+用 `uv run --locked --offline --directory backend python -X utf8 -m app.pipelines.ingest.nodes.g_generate_embeddings --env-file ../.env` 检查真实本机编码。通过时输出 1024 维，稀疏权重同时校验。新导入支持 JSON、JSONL，建议先用单份财报验证。旧文档可在文档详情展开“校正资料信息与重建索引”，核对信息后提交。切换权重或分词器时更换 `BGE_MODEL_ID` 并重建。
+
 
 按 [SP-11](docs/SPECS.md#sp-11验收追踪与补充测试) 使用独立的测试库与公开样本，保留 Trace ID、页码、任务终态及删除回查结果。P8-01 的实测与待补用例见[验收记录](docs/ACCEPTANCE.md#p8-01-回归)。
 
 按[权限用例](docs/PERMISSIONS.md#5-权限验收)准备临时用户、知识库管理员和系统管理员。先由系统管理员确认目标文档在三路检索均排第一且参与两跳路径，再用受限账号复查候选、模型输入和历史。生成中撤权时同时检查 SSE 终态和旧链接。同一浏览器退出后切换账号，复查会话列表与草稿。
 
-[P8-02 实测](docs/ACCEPTANCE.md#p8-02-权限回归)在隔离测试应用中临时接入百炼 `text-embedding-v4` 的 `dense&sparse` 输出。复测三路时需为入库和查询提供同一版本的双向量编码器并建立独立索引。默认 Dense 配置只能覆盖其中一路。不要将不同模型的向量混用。
+[P8-02 实测](docs/ACCEPTANCE.md#p8-02-权限回归)在隔离测试应用中临时接入百炼 `text-embedding-v4` 的 `dense&sparse` 输出。复测三路时需为入库和查询提供同一版本的双向量编码器并建立独立索引。旧 Dense 索引只能覆盖其中一路。不要将不同模型的向量混用。
 
 Windows 默认临时目录不可写时，可从仓库根目录为本次运行单独指定临时目录。
 

@@ -32,10 +32,21 @@ class NodeEnrichMetadata(NodeBase):
             if description:
                 figure_labels = " ".join(filter(None, (chunk.figure_kind, chunk.figure_title)))
                 text = f"{text}\n图表模型说明：{figure_labels} {description}"
+            if chunk.table_id:
+                text = f"表格 {chunk.subject} {chunk.context}\n{text}"
+                if chunk.row_index:
+                    block = state.blocks[chunk.paragraph-1].table
+                    row = block.rows[chunk.row_index-1]
+                    text += "\n" + " ".join(f"{h}={v}" for h,v in zip(block.header,row))[:1500]
+            if chunk.source_path:
+                text = f"{chunk.source_path} {chunk.subject}\n{text}"
             if labels:
                 text = f"{labels}\n{text}"
             search_texts.append(SearchText(chunk.chunk_id, text))
-        return replace(state, search_texts=tuple(search_texts))
+        manual = any(source == "报告年·手工" for source in state.metadata.metadata_sources)
+        chunks = tuple(replace(c, report_year=state.metadata.year if manual else c.report_year or state.metadata.year)
+                       for c in state.chunks)
+        return replace(state, search_texts=tuple(search_texts), chunks=chunks)
 
 
 if __name__ == "__main__":

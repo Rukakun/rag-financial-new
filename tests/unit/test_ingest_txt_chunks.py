@@ -28,7 +28,11 @@ def test_split_txt_keeps_source_and_no_fake_figures(tmp_path):
     assert len(state.chunks) > 1
     assert not state.figure_descriptions
     assert all(len(chunk.text) <= 1600 for chunk in state.chunks)
-    assert "".join(chunk.text for chunk in state.chunks) == state.cleaned_blocks[0].text
+    # 重叠窗口应逐字覆盖正文，不得丢失原始位置。
+    positions = set()
+    for chunk in state.chunks:
+        positions.update(range(chunk.paragraph_offset, chunk.paragraph_offset + len(chunk.text)))
+    assert positions == set(range(2, 2 + len(state.cleaned_blocks[0].text)))
     for chunk in state.chunks:
         start = chunk.paragraph_offset
         assert state.blocks[0].text[start:start + len(chunk.text)] == chunk.text

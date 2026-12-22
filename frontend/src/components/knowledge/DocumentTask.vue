@@ -24,7 +24,7 @@ const { task, error, cancelling, refresh, cancel } = useTaskPolling(props.taskId
         <div><dt>处理耗时</dt><dd>{{ task.elapsed_ms == null ? '—' : `${(task.elapsed_ms / 1000).toFixed(1)} 秒` }}</dd></div>
         <div><dt>任务 ID</dt><dd>{{ task.task_id }}</dd></div>
       </dl>
-      <p v-if="task.error_code" class="form-error">错误代码 {{ task.error_code }}</p>
+      <p v-if="task.error_code" class="form-error">{{ warningText(task.error_code) }}</p>
       <ul v-if="showWarnings && task.warnings.length" class="knowledge-warnings" aria-label="加工告警">
         <li v-for="warning in task.warnings" :key="warning">{{ warningText(warning) }}</li>
       </ul>

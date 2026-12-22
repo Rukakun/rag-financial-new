@@ -6,6 +6,8 @@ from time import perf_counter
 
 from app.adapters.bge_m3 import BgeEncoder
 from app.adapters.search_mcp import web_hits
+from app.repositories.financial_search import hits as financial_hits, subjects
+from .questions import bilingual, table_question
 from app.repositories.query_graph import paths, verified_edges
 from app.repositories.query_sources import Hit, publications, vector_hits
 
@@ -68,6 +70,10 @@ def queries(state):
             texts[f"dense.expand.{i}"] = text
         if plan.hyde:
             texts["dense.hyde"] = plan.hyde
+    for i, part in enumerate(plan.subquestions, 1):
+        texts[f"dense.part.{i}"] = bilingual(part)
+    if not plan.subquestions and bilingual(plan.resolved) != plan.resolved:
+        texts["dense.terms"] = bilingual(plan.resolved)
     return texts
 
 
@@ -75,7 +81,7 @@ def schedule_vectors(pool, jobs, state, rows):
     options, services = state["options"], state["services"]
     texts = queries(state)
     question = state["understanding"].resolved
-    hybrid = [row for row in rows if row.index_kind == "bge_m3"]
+    hybrid = [row for row in rows if row.index_kind in ("bge_m3", "financial_v2")]
     batches = {}
     if hybrid and {"dense", "sparse"}.intersection(options.channels):
         batches["bge_m3"] = pool.submit(encode, services, "bge_m3", list(texts.values()))
@@ -86,25 +92,60 @@ def schedule_vectors(pool, jobs, state, rows):
         selected = rows if channel == "dense" else hybrid
         if not selected:
             return []
-        encoded = {kind: batch.result()[position] for kind, batch in batches.items()
-                   if channel == "dense" or kind == "bge_m3"}
+        encoded = {
+            kind: batch.result()[position] for kind, batch in batches.items() if channel == "dense" or kind == "bge_m3"
+        }
         return vector_hits(services, selected, channel, encoded, limit)
+
+    shared = [r for r in hybrid if r.index_kind == "financial_v2"]
+
+    def focus(channel, position, text, limit, table):
+        encoded = text if channel == "bm25" else {"bge_m3": batches["bge_m3"].result()[position]}
+        if table:
+            return financial_hits(services, shared, channel, encoded, limit, True)
+        matched = subjects(services, shared, channel, encoded, question)
+        if not matched or len(matched) == len(rows):
+            return []
+        return financial_hits(services, matched, channel, encoded, limit)
 
     if "dense" in options.channels:
         for i, name in enumerate(texts):
             limit = options.top_k.hyde if name == "dense.hyde" else options.top_k.dense
             jobs[name] = pool.submit(attempt, run, "dense", i, limit)
+    for channel in ("dense", "sparse", "bm25"):
+        if not hybrid or channel not in options.channels:
+            continue
+        limit = getattr(options.top_k, channel)
+        if shared and len(rows) > 1:
+            jobs[f"{channel}.subject"] = pool.submit(attempt, focus, channel, 0, question, limit, False)
+        for i, (name, text) in enumerate(texts.items()):
+            suffix = name.split(".", 1)[1]
+            if not suffix.startswith(("part.", "terms", "raw")):
+                continue
+            if channel != "dense" and i:
+                key = f"{channel}.{suffix}"
+                if channel == "sparse":
+                    jobs[key] = pool.submit(attempt, run, channel, i, limit)
+                else:
+                    jobs[key] = pool.submit(attempt, vector_hits, services, hybrid, channel, text, limit)
+            if (
+                shared
+                and table_question(text)
+                and (suffix.startswith("part.") or not state["understanding"].subquestions and suffix == "raw")
+            ):
+                jobs[f"{channel}.table.{suffix}"] = pool.submit(attempt, focus, channel, i, text, limit, True)
     if hybrid and "sparse" in options.channels:
         jobs["sparse.raw"] = pool.submit(attempt, run, "sparse", 0, options.top_k.sparse)
     if hybrid and "bm25" in options.channels:
-        jobs["bm25.raw"] = pool.submit(attempt, vector_hits, services, hybrid, "bm25",
-                                        question, options.top_k.bm25)
+        jobs["bm25.raw"] = pool.submit(attempt, vector_hits, services, hybrid, "bm25", question, options.top_k.bm25)
 
 
 def retrieve(state: PlanState):
     services, options, plan = state["services"], state["options"], state["understanding"]
-    results = {name: RecallList("skipped", "DISABLED") for name in (
-        "dense.raw", "dense.rewrite", "dense.hyde", "sparse.raw", "bm25.raw", "graph.path", "web.search")}
+    results = {
+        name: RecallList("skipped", "DISABLED")
+        for name in ("dense.raw", "dense.rewrite", "dense.hyde", "sparse.raw", "bm25.raw", "graph.path", "web.search")
+    }
     if not plan.rewrite and "dense" in options.channels and options.mode == "smart":
         results["dense.rewrite"] = RecallList("skipped", "NO_DISTINCT_REWRITE")
     if plan.hyde_status == "failed":
@@ -115,10 +156,12 @@ def retrieve(state: PlanState):
     with ThreadPoolExecutor(max_workers=10) as pool:
         if options.web and "web" in options.channels:
             services.check()
-            jobs["web.search"] = pool.submit(attempt, web_hits, services.index.config, plan.resolved,
-                                             check=services.check)
+            jobs["web.search"] = pool.submit(
+                attempt, web_hits, services.index.config, plan.resolved, check=services.check
+            )
         if "graph" in options.channels:
             if plan.entities:
+
                 def graph_hits():
                     edges = verified_edges(services, rows, plan.years)
                     return paths(edges, plan.entities, options.graph_hops, options.top_k.graph)
@@ -134,6 +177,7 @@ def retrieve(state: PlanState):
         for name, future in jobs.items():
             results[name] = future.result()
     services.check()
-    if jobs and all(results[name].status == "failed" for name in jobs):
+    attempted = [k for k in jobs if not k.endswith(".subject")]
+    if attempted and all(results[name].status == "failed" for name in attempted):
         raise AllFailed
     return results

@@ -5,6 +5,7 @@ import type { LibraryDocument, Subject } from '../../api/libraryAccess'
 import { ApiError } from '../../api/transport'
 import { failure } from '../../views/accountText'
 import PermissionEditor from '../PermissionEditor.vue'
+import ReindexDocument from './ReindexDocument.vue'
 import DocumentSources from './DocumentSources.vue'
 import DocumentTask from './DocumentTask.vue'
 import { documentStatus, parserName, warningText } from './knowledgeText'
@@ -17,6 +18,7 @@ const dialog = ref<HTMLDialogElement>()
 const doc = shallowRef<LibraryDocument>()
 const loading = ref(false)
 const removing = ref(false)
+const rebuilding = ref('')
 const retryDelete = ref(false)
 const error = ref('')
 const deleteError = ref('')
@@ -91,6 +93,13 @@ onBeforeUnmount(() => lifetime.abort())
           <div><dt>文档状态</dt><dd>{{ documentStatus(doc.status) }}</dd></div>
           <div><dt>解析器</dt><dd>{{ parserName(doc.parser) }}</dd></div>
           <div v-if="doc.company"><dt>主体</dt><dd>{{ doc.company }}</dd></div>
+          <div v-if="doc.ticker"><dt>证券代码</dt><dd>{{ doc.ticker }}</dd></div>
+          <div v-if="doc.aliases?.length"><dt>别名</dt><dd>{{ doc.aliases.join('、') }}</dd></div>
+          <div v-if="doc.metadata_sources?.length"><dt>识别来源</dt><dd>{{ doc.metadata_sources.join(' / ') }}</dd></div>
+          <div v-if="doc.status === 'READY'"><dt>已核验索引</dt>
+            <dd>{{ doc.index_kind === 'financial_v2' ? '主体与切片 · Dense + Sparse + BM25'
+              : doc.index_kind === 'bge_m3' ? '切片 · Dense + Sparse + BM25' : '旧版 · Dense' }}</dd>
+          </div>
           <div v-if="doc.year"><dt>年度</dt><dd>{{ doc.year }}</dd></div>
           <div v-if="doc.document_type"><dt>文档类型</dt><dd>{{ doc.document_type }}</dd></div>
           <div v-if="canManage && doc.status === 'READY'"><dt>图谱</dt><dd>{{ doc.graph_ready ? '已就绪' : '未就绪' }}</dd></div>
@@ -99,9 +108,13 @@ onBeforeUnmount(() => lifetime.abort())
         <ul v-if="doc.warnings.length" class="knowledge-warnings" aria-label="文档加工告警">
           <li v-for="warning in doc.warnings" :key="warning">{{ warningText(warning) }}</li>
         </ul>
-        <DocumentTask v-if="canManage && doc.task_id" :key="doc.task_id" :task-id="doc.task_id"
+        <ReindexDocument v-if="canManage && doc.status === 'READY' && !doc.graph_ready" :doc="doc" :key="doc.task_id ?? doc.document_id"
+          @queued="rebuilding = $event" />
+        <DocumentTask v-if="canManage && (rebuilding || doc.rebuild_task_id)" :key="rebuilding || doc.rebuild_task_id"
+          :task-id="rebuilding || doc.rebuild_task_id!" :show-warnings="true" @changed="taskChanged" />
+        <DocumentTask v-else-if="canManage && doc.task_id" :key="doc.task_id" :task-id="doc.task_id"
           :show-warnings="!doc.warnings.length" @changed="taskChanged" />
-        <DocumentSources v-if="doc.status === 'READY'" :doc="doc" :can-manage="canManage" />
+        <DocumentSources :key="doc.task_id ?? doc.document_id" v-if="doc.status === 'READY'" :doc="doc" :can-manage="canManage" />
         <PermissionEditor v-if="editable && doc.status === 'READY'" :kb-id="kbId" :document-id="id" :subjects="subjects" />
         <button v-if="canManage" class="action danger document-delete" type="button" :disabled="loading" @click="remove">删除文档</button>
       </template>

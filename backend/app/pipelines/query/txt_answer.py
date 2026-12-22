@@ -69,8 +69,16 @@ def build_answer(question: str, evidence: tuple[TxtEvidence | Hit, ...], matches
             continue
         item, quote = checked
         found = set(YEAR.findall(quote)) & asked
+        if asked and not found and isinstance(item,TxtEvidence) and not YEAR.search(quote):
+            found = asked & {str(item.report_year)}
         if asked and not found:
-            continue  # 不含所问年份的摘录不得单独成段
+            continue
+        if isinstance(item,TxtEvidence):
+            from .evidence import same_fact
+            if any(isinstance(c,TxtEvidence) and c!=item and same_fact(item,c,question) for c in citations):
+                continue
+        if item in citations and any(p==f"{quote} [{citations.index(item)+1}]" for p in paragraphs):
+            continue
         if item not in citations:
             citations.append(item)
         paragraphs.append(f"{quote} [{citations.index(item) + 1}]")
@@ -98,7 +106,14 @@ def answer_txt(question: str, scope: Mapping[str, frozenset[str] | None],
         return _refused(question)
     if require_access is not None:
         require_access()
-    [vector] = model.embed([question])
+    from functools import cache
+    @cache
+    def legacy_vector():
+        if require_access:
+            require_access()
+        [encoded]=model.embed([question])
+        return encoded
+    vector=legacy_vector if isinstance(search,TxtSearch) else legacy_vector()
     search_question = getattr(search, "search_question", None)
     if search_question is not None:
         evidence = search_question(scope, vector, question, require_access)
@@ -119,7 +134,8 @@ def select_answer(question, evidence, model, require_access):
         return _refused(question)
     prompt = (PROJECT_ROOT / "prompts/query/select_txt_evidence.txt").read_text(encoding="utf-8")
     sources = [
-        {"source": n, "lines": {i: line for i, line in enumerate(item.text.splitlines(), 1)}}
+        {"source": n, "report_year":getattr(item,"report_year",None),
+         "header":getattr(item,"context",""), "lines": {i: line for i, line in enumerate(item.text.splitlines(), 1)}}
         for n, item in enumerate(evidence, 1)
     ]
     if require_access is not None:

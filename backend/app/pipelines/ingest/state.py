@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .tables import Table
 from .document_metadata import DocumentMetadata
 
 if TYPE_CHECKING:
@@ -21,6 +22,10 @@ class ContentBlock:
     end_line: int | None = None  # 原文结束行（含）
     page: int | None = None  # PDF 物理页码
     section: str | None = None  # 完整章节路径
+    source_path: str = ""  # JSON 来源
+    table: Table | None = None  # 原始表
+    bbox: tuple[float, ...] = ()  # PDF 坐标
+    record_metadata: DocumentMetadata | None = None  # 独立记录主体
 
 
 @dataclass(frozen=True)
@@ -57,9 +62,25 @@ class Chunk:
     paragraph_offset: int | None = None  # 切片在原始段落内的字符偏移
     page: int | None = None  # PDF 物理页码
     section: str | None = None  # 完整章节路径
+    source_path: str = ""  # JSON 来源
+    table: Table | None = None  # 原始表
+    bbox: tuple[float, ...] = ()  # PDF 坐标
+    record_metadata: DocumentMetadata | None = None  # 独立记录主体
     asset_id: str | None = None  # 图表切片的原图标识
     figure_kind: str | None = None  # 图表类型
     figure_title: str | None = None  # 图表标题
+    chunk_type: str = "text"  # 正文、表、行或图片
+    source_path: str = ""  # 原始结构路径
+    spans: tuple[tuple[int,int,int], ...] = ()  # 段落、偏移、长度
+    table_id: str = ""  # 文档内唯一表键
+    parent_chunk_id: str = ""  # 父表键
+    row_index: int = 0  # 一起算的行号
+    row_count: int = 0  # 不含表头
+    quality: str = ""  # 抽取质量
+    context: str = ""  # 标题、表头及上文
+    subject: str = ""  # 切片涉及的主体
+    bbox: tuple[float, ...] = ()  # 坐标
+    report_year: int | None = None  # 所属报告期
 
 
 @dataclass(frozen=True)
@@ -142,6 +163,11 @@ class IngestState:
     require_graph_access: Callable[[], None] | None = None  # 图谱外部调用前复核
     embedding_model_id: str | None = None  # BGE-M3 权重和词表版本
     metadata: DocumentMetadata = DocumentMetadata()  # 资料主体、报告期和类型
+    structured_metadata: DocumentMetadata = DocumentMetadata()  # 原件字段
+    source_name: str = ""  # JSON 原始报告名
+    subject_embeddings: tuple[Embedding, ...] = ()  # 文档及内容主体
+    indexes_verified: bool = False  # 单消费者已完成三路回读，发布前仍需复核权限
+    replaces: str = ""  # 允许替换的发布任务
     parser: str = "auto"  # 上传选择的解析器
     mineru_root: Path | None = None  # 离线清单根目录
     parse_pdf_remote: Callable[[Path], "MineruResult"] | None = None  # 授权后调用的远程解析器

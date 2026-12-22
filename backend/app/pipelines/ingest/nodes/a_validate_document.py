@@ -1,4 +1,4 @@
-"""校验文档标识和本地 TXT，保留通过校验的正文供解析。"""
+"""校验文档标识和本地文件，保留通过校验的正文供解析。"""
 
 import argparse
 from dataclasses import replace
@@ -7,7 +7,6 @@ from pathlib import Path
 from app.adapters.pdf_parser import open_pdf
 
 from ..base import NodeBase, NodeExecutionError
-from ..document_metadata import infer_metadata
 from ..state import IngestState, demo_state
 
 
@@ -29,7 +28,6 @@ class NodeValidateDocument(NodeBase):
             if not state.sample_text.strip():
                 raise ValueError("样例正文不能为空")
             return replace(state, validated=True, validated_text=None)
-        state = replace(state, metadata=infer_metadata(state.filename, state.metadata))
         path = state.document_path
         if not path.is_file():
             raise ValueError("文件不存在或不是普通文件")
@@ -43,23 +41,23 @@ class NodeValidateDocument(NodeBase):
 
     def _read_txt(self, path: Path) -> str:
         """按字节限制读取本地普通文件，接受带 BOM 的 UTF-8。"""
-        if path.suffix.lower() not in {".txt", ".md", ".markdown"}:
-            raise ValueError("文本文件仅支持 TXT 与 Markdown")
+        if path.suffix.lower() not in {".txt", ".md", ".markdown", ".json", ".jsonl"}:
+            raise ValueError("不支持此文本格式")
         try:
             if not path.is_file():
-                raise ValueError("TXT 文件不存在或不是普通文件")
+                raise ValueError("文件不存在或不是普通文件")
             with path.open("rb") as stream:
                 content = stream.read(MAX_TXT_BYTES + 1)
         except OSError:
-            raise ValueError("TXT 文件无法读取") from None
+            raise ValueError("文件无法读取") from None
         if len(content) > MAX_TXT_BYTES:
-            raise ValueError("TXT 文件超过 50 MiB")
+            raise ValueError("文件超过 50 MiB")
         try:
             text = content.decode("utf-8-sig")
         except UnicodeDecodeError:
-            raise ValueError("TXT 文件必须使用 UTF-8 编码") from None
+            raise ValueError("文本文件必须使用 UTF-8 编码") from None
         if not text.strip() or "\x00" in text:
-            raise ValueError("TXT 正文不能为空或包含 NUL 字符")
+            raise ValueError("正文不能为空或包含 NUL 字符")
         return text
 
 

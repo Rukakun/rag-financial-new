@@ -23,6 +23,17 @@ class TxtEvidence:
     page: int | None = None  # PDF 物理页
     section: str | None = None  # 完整章节路径
     asset_id: str | None = None  # 可回查原图
+    chunk_type: str = "text"  # 证据类型
+    table_id: str = ""  # 父表键
+    parent_chunk_id: str = ""  # 父切片键
+    row_count: int = 0  # 表内数据行数
+    row_index: int = 0  # 行号
+    quality: str = ""  # 表格质量
+    context: str = ""  # 题注和表头
+    source_path: str = ""  # JSON 回查路径
+    subject: str = ""  # 内容主体
+    report_year: int | None = None  # 已确认的报告期
+    version_id: str = ""  # 可见发布版本
 
 
 class TxtSearch:
@@ -46,8 +57,8 @@ class TxtSearch:
         bge_vector = None
         with self.index.mongo() as db, self.index.milvus() as vectors:
             for row in db.rag_demo_txt_publications.find({"status": "READY", "$or": clauses}):
-                encoded, model_id = vector, self.index.config.environment["EMBEDDING_MODEL"]
-                if row.get("index_kind") == "bge_m3":
+                encoded, model_id = vector, self.index.config.environment.get("EMBEDDING_MODEL")
+                if row.get("index_kind") in ("bge_m3","financial_v2"):
                     if bge_vector is None:
                         encoder = BgeEncoder.configured(self.index.config)
                         if encoder is None or question is None:
@@ -57,6 +68,8 @@ class TxtSearch:
                         [(dense, _)] = encoder.encode([question])
                         bge_vector = dense, encoder.model_id
                     encoded, model_id = bge_vector
+                elif callable(encoded):
+                    encoded=encoded()
                 top.extend(self._search_document(db, vectors, row, encoded, model_id, require_access))
                 top.sort(key=lambda hit: hit[0], reverse=True)
                 del top[5:]
@@ -67,6 +80,23 @@ class TxtSearch:
 
     def _search_document(self, db, vectors, row, vector, model_id, require_access):
         """核对编码配置和索引归属，再将命中映射到原文。"""
+        if row.get("index_kind")=="financial_v2":
+            from .query_sources import Publication
+            from .financial_search import direct
+            from .financial_index import collections,search
+            publication=Publication(**{k:row[k] for k in Publication.__dataclass_fields__ if k in row})
+            if (row["vector_collection"]!=collections(model_id)[0] or row["embedding_model"]!=model_id
+                    or row["embedding_dimensions"]!=len(vector)):
+                raise ValueError("发布索引不兼容")
+            if require_access:
+                require_access()
+            matches=search(vectors,row["vector_collection"],[publication],"dense",list(vector),5,
+                           self.index.config.timeout_seconds)
+            if require_access:
+                require_access()
+            for hit in matches:
+                yield hit["distance"],direct(hit["entity"],hit["distance"]).locator
+            return
         collection = self.index.collection_name(row["task_id"])
         if (collection != row["vector_collection"] or row["embedding_dimensions"] != len(vector)
                 or row["embedding_model"] != model_id):

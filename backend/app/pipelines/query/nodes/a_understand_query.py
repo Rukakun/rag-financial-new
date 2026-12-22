@@ -1,6 +1,7 @@
 """一次理解问题并限定原文实体与年份。"""
 
 from app.adapters.query_model import complete
+from ..questions import decompose
 from ..plan import PlanState, Understanding
 from ..txt_answer import YEAR
 
@@ -21,6 +22,7 @@ def understand(state: PlanState):
         result.resolved = question
     result.years = sorted({int(year) for year in YEAR.findall(result.resolved)})
     result.entities = list(dict.fromkeys(e for e in result.entities if e.strip() and e in result.resolved))[:12]
+    result.subquestions = decompose(result)
     result.hyde = ""
     result.hyde_status = "skipped"
     return {"understanding": result}

@@ -18,7 +18,7 @@ class NodeCleanContent(NodeBase):
         ):
             raise ValueError("TXT 清洗需要完整的原文行范围")
         cleaned_blocks = tuple(
-            replace(block, text=block.text.strip()) for block in state.blocks if block.text.strip()
+            block if block.table else replace(block, text=block.text.strip()) for block in state.blocks if block.text.strip()
         )
         return replace(state, cleaned_blocks=cleaned_blocks)
 

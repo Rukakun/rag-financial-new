@@ -63,11 +63,21 @@ async function copyTrace() {
           <dt>独立改写</dt><dd>{{ run.result.understanding.rewrite || '—' }}</dd>
           <dt>实体</dt><dd>{{ run.result.understanding.entities.join('、') || '—' }}</dd>
           <dt>年份</dt><dd>{{ run.result.understanding.years.join('、') || '—' }}</dd>
-          <dt>子问题</dt><dd v-if="run.result.understanding.expansions.length">
+          <dt>逐项检索</dt><dd>{{ run.result.understanding.subquestions?.join(' / ') || '原问题' }}</dd>
+          <dt>查询扩展</dt><dd v-if="run.result.understanding.expansions.length">
             <ul><li v-for="text in run.result.understanding.expansions" :key="text">{{ text }}</li></ul>
           </dd><dd v-else>—</dd>
           <dt>HyDE</dt><dd>{{ statusLabel[run.result.understanding.hyde_status] }}</dd>
         </dl>
+        <ol v-if="run.result.coverage?.length" class="experiment-hits">
+          <li v-for="part in run.result.coverage" :key="part.question">
+            {{ part.question }}
+            <p :class="part.selected ? 'muted' : 'form-error'">
+              {{ part.candidates }} 条候选 · {{ part.selected }} 条入选 · {{ part.tables }} 张表
+              {{ part.selected ? '' : ' · 缺少入选证据' }}
+            </p>
+          </li>
+        </ol>
         <details v-if="run.result.understanding.hyde" class="experiment-list">
           <summary>查看 HyDE 假设文本（仅用于检索）</summary>
           <p class="experiment-excerpt">{{ run.result.understanding.hyde }}</p>

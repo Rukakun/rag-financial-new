@@ -36,15 +36,15 @@ uv run --locked --offline pytest -q tests/unit/test_openapi.py
 
 ## 上传与加工
 
-知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown 和 PDF。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。任务响应含提交、领取、结束时间和加工耗时。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
+知识库管理员或系统管理员可创建库，再向 `POST /api/v1/knowledge-bases/{kb_id}/documents` 发送单个 multipart `file`。支持 TXT、Markdown、PDF、JSON 和 JSONL。原件保存在 `runtime/uploads/`，可通过 `GET /api/v1/tasks/{task_id}` 轮询，或调用同路径的 `/cancel` 取消。任务响应含提交、领取、结束时间和加工耗时。重启遗留任务标记为 `FAILED / INTERRUPTED`，可重新上传。
 
 PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<文件 SHA-256>/manifest.json` 读取结果，指定 `parser=mineru_api` 时使用配置中的 `MINERU_API_TOKEN`。选用远程解析会把该原件提交给 MinerU。优先使用 MinerU 结果中的图片，普通 PDF 可处理符合尺寸条件的嵌入图片。默认每份最多五张，可用 `INGEST_MAX_FIGURES` 调整，使用 `VL_MODEL` 生成检索说明。图表说明失败记录告警，原有正文继续加工。
 
 已发布文档的原件、PDF 页面与图表分别通过 `/documents/{document_id}/file`、`/documents/{document_id}/file/pages/{page}` 和 `/documents/{document_id}/assets/{asset_id}` 回查，均按当前文档权限校验。PDF 页面使用从 1 起算的物理页码，返回 PNG 和 `X-PDF-Pages` 总页数。
 
-如使用已有 BGE-M3 Python 环境，启动 API 前设置 `BGE_PYTHON` 为该环境的 Python 路径，并通过 `BGE_M3_PATH` 指向本地模型目录。该解释器需要安装 FlagEmbedding。`BGE_DEVICE`、`BGE_FP16` 跟随模型环境。切换权重或词表时使用新的 `BGE_MODEL_ID` 并重新导入。启用后新任务构建 BGE-M3 Dense、Sparse 和 Milvus BM25 索引。现有 Dense 索引仍按旧编码模型读取。
+新任务要求本机 BGE-M3，启动 API 前设置 `BGE_PYTHON` 为该环境的 Python 路径，并通过 `BGE_M3_PATH` 指向本地模型目录。该解释器需要安装 FlagEmbedding。`BGE_DEVICE`、`BGE_FP16` 跟随模型环境。切换权重或词表时使用新的 `BGE_MODEL_ID` 并重新导入。启用后新任务构建 BGE-M3 Dense、Sparse 和 Milvus BM25 索引。现有 Dense 索引仍按旧编码模型读取。
 
-上传可选填 `company`、`year`、`document_type`。空字段仅在能从文件名明确判断时补齐。PDF 使用可用的书签章节与物理页，表格保留可提取的单元格文本，消除重复页边文字时保留正文。 [PyMuPDF 表格接口](https://pymupdf.readthedocs.io/en/latest/classes/page/tables.html)
+上传可选填 `company`、`year`、`document_type`。按结构字段、来源文件名、文件名及封面补全，无法确定的留空。PDF 使用可用的书签章节与物理页，表格保留可提取的单元格文本，消除重复页边文字时保留正文。 [PyMuPDF 表格接口](https://pymupdf.readthedocs.io/en/latest/classes/page/tables.html)
 
 库启用 `graph_enabled` 后，可在上传表单指定 `graph_scope=document`、`sections` 或 `pages`。`sections` 搭配换行分隔的完整章节路径 `graph_sections`，`pages` 搭配 PDF 物理页码 `graph_pages`，例如 `1,3-5`。未匹配的范围不会退回全文抽取。
 
@@ -54,7 +54,7 @@ PDF 默认使用 PyMuPDF。指定 `parser=mineru` 时从 `MINERU_OFFLINE_ROOT/<�
 
 登录后向 `POST /api/v1/retrieval/experiments` 发送 [SP-06 的 JSON](../../../docs/SPECS.md#sp-06检索实验台dm-11)。需对全部选库拥有管理权限。实验返回 understanding、lists、ranking、rerank_status、context、node_ms 和 trace_id。开启联网须同时传 web=true 并在 channels 中选择 web。图谱可传 graph_hops=2 限制为两跳。
 
-`POST /api/v1/query/txt` 增加 mode=fast 或 smart，使用多路检索和原文选证。省略 mode 使用原 Dense 路径。实验与问答共享单进程前台名额。
+`POST /api/v1/query/txt` 增加 mode=fast 或 smart，使用多路检索和原文选证。真实服务省略 mode 时使用 fast。实验与问答共享单进程前台名额。
 
 BGE_PYTHON 指向已安装 FlagEmbedding 的 Python。MCP_PYTHON 和 RERANK_PYTHON 默认复用它，分别需要 mcp 和 dashscope。联网读取 MCP_DASHSCOPE_BASE_URL 和 OPENAI_API_KEY_ALI。线上重排使用百炼 `OPENAI_API_KEY_ALI`，本 Demo 验证的配置为 `TEXT_RERANK_MODEL=qwen3.7-text-rerank`。设置 RERANK_PROVIDER=local 时改用本地 BGE_RERANKER_LARGE 权重目录。
 
@@ -75,3 +75,7 @@ BGE_PYTHON 指向已安装 FlagEmbedding 的 Python。MCP_PYTHON 和 RERANK_PYTH
 响应与轮次都带回答类型 `kind`：`EVIDENCE` 有据、`PARTIAL` 只答有据部分并附缺口说明、`NO_EVIDENCE` 明确未找到依据、`CLARIFY` 请求澄清、`CHAT` 闲聊。摘录由服务端按原文行重建，模型不产出正文；摘录至少覆盖一个所问年份才成段，未覆盖年份写入缺口说明。只有 `EVIDENCE` 与 `PARTIAL` 轮次可进入记忆。
 
 读历史时按当前权限复核：来源文档已删除时该引用 `available` 为 false，轮次保留；来源或记忆依赖失权时整轮隐藏，依赖它的后续轮次一并隐藏，会话标题回退为“新建对话”。生成期间失权返回 `ACCESS_REVOKED`，该轮记为 `FAILED`。测试运行 `uv run --locked pytest -q tests/unit/test_conversations_api.py tests/unit/test_answer_kinds.py tests/unit/test_txt_answer.py`。
+
+## 资料校正
+
+管理者向 `POST /api/v1/documents/{document_id}/reindex?kb_id=...` 提交 JSON。可覆盖 company、year、document_type、ticker 和 aliases，空值恢复自动识别。202 返回新任务，仍通过 tasks 轮询。PDF 复用既有解析与原图，重建不调用图谱。已有关系或图谱的文档不进入本轮重建。失败、取消或撤权保留旧版。避免在相同数据库上并行启动多个服务实例，进程启动会将中断的任务标记为失败并清理暂存。
